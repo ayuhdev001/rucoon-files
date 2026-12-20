@@ -306,6 +306,17 @@
   .thumb svg,.qimg svg{width:100%;height:100%;display:block;border-radius:8px}
   .pane.dropping{outline:2px dashed var(--accent);outline-offset:-4px;background:rgba(10,132,255,.06)}
   .lrow[draggable="true"]{cursor:default}
+  /* ops queue */
+  .ops{position:fixed;right:22px;bottom:96px;z-index:94;display:flex;flex-direction:column-reverse;gap:8px;width:304px;max-height:52vh;overflow:auto}
+  .op{background:var(--card);border:1px solid var(--chrome-line);border-radius:10px;box-shadow:var(--shadow);
+    padding:9px 11px;font-size:12px;display:flex;flex-direction:column;gap:6px;animation:slidein .16s ease-out}
+  .op .ophead{display:flex;align-items:center;gap:8px}
+  .op .ophead b{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .op .opx{border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+  .op .opx:hover{color:var(--text)}
+  .op .opbar{height:5px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden}
+  .op .opbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .16s linear}
+  .op.done .opbar i{background:var(--ok)}
   ::-webkit-scrollbar{width:10px;height:10px}
   ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.32);border-radius:6px;border:2px solid transparent;background-clip:content-box}
   ::-webkit-scrollbar-track{background:transparent}
@@ -358,6 +369,7 @@
 </div>
 
 <div class="ctx" id="ctx"></div>
+<div class="ops" id="ops"></div>
 <div class="toasts" id="toasts"></div>
 
 <div class="modal" id="modal">
@@ -516,9 +528,17 @@ Object.assign(ICONS, {
 const KIND_COLOR = { folder:"#4a9bff", image:"#3ecf8e", text:"#8e8e93", code:"#b06bd8", archive:"#e5a50a", pdf:"#ff5a52", video:"#ff8a3d", audio:"#c061cb" };
 const KIND_NAME  = { folder:"Folder", image:"Image", text:"Text", code:"Source code", archive:"Archive", pdf:"PDF", video:"Video", audio:"Audio" };
 const PLACE_ICON = { Home:"home", Documents:"docs", Downloads:"download", Pictures:"pictures", Music:"music", Videos:"videos", Projects:"grid", Root:"drive", Trash:"trash" };
+const ICON_CACHE = new Map();
 const icon = (name, size, color) => {
+  const s = size || 16, col = color || "currentColor";
+  const key = name + "|" + s + "|" + col;
+  const hit = ICON_CACHE.get(key);
+  if (hit) return hit;
   const fn = ICONS[name] || ICONS.file;
-  return `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" style="color:${color || "currentColor"}">${fn(color || "currentColor")}</svg>`;
+  const out = `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" style="color:${col}">${fn(col)}</svg>`;
+  if (ICON_CACHE.size > 500) ICON_CACHE.clear();
+  ICON_CACHE.set(key, out);
+  return out;
 };
 const fileIcon = (kind, size) => icon(kind === "folder" ? "folder" : kind, size, KIND_COLOR[kind] || "#8e8e93");
 const FOLDER_VARIANT = [
@@ -740,6 +760,7 @@ const locate = entry => {
 
 function toast(msg, opts) {
   const box = document.getElementById("toasts");
+  if (!box) return null;
   const el = document.createElement("div");
   el.className = "toast";
   el.innerHTML = `<div>${esc(msg)}</div><div class="tbar"><i></i></div>`;
@@ -754,6 +775,48 @@ function toast(msg, opts) {
   };
   step();
   return el;
+}
+
+/* ================= operation queue ================= */
+const ops = new Map();
+let opSeq = 0;
+function runOp(label, ms, finish) {
+  const id = ++opSeq;
+  const el = document.createElement("div");
+  el.className = "op";
+  el.innerHTML = `<div class="ophead"><b>${esc(label)}</b><button class="opx" title="Cancel">×</button></div><div class="opbar"><i></i></div>`;
+  document.getElementById("ops").appendChild(el);
+  const bar = el.querySelector("i");
+  const op = { id, el, cancelled: false, timer: null };
+  ops.set(id, op);
+  el.querySelector(".opx").onclick = () => cancelOp(id);
+  let pct = 0;
+  const step = Math.max(45, ms / 14);
+  op.timer = setInterval(() => {
+    if (op.cancelled) return;
+    pct = Math.min(100, pct + 8 + Math.random() * 9);
+    bar.style.width = pct + "%";
+    if (pct >= 100) {
+      clearInterval(op.timer);
+      el.classList.add("done");
+      ops.delete(id);
+      try { finish && finish(); } catch (err) { console.error(err); }
+      setTimeout(() => el.remove(), 900);
+    }
+  }, step);
+  return id;
+}
+function cancelOp(id) {
+  const op = ops.get(id);
+  if (!op) return;
+  op.cancelled = true;
+  clearInterval(op.timer);
+  const t = op.el.querySelector(".ophead b");
+  if (t) t.textContent = "Cancelled";
+  op.el.classList.add("done");
+  ops.delete(id);
+  setTimeout(() => op.el.remove(), 700);
+  toast("Cancelled");
 }
 
 /* ================= navigation ================= */
@@ -1339,8 +1402,18 @@ function doAction(act, entry) {
     case "restore": restoreSelection(target); break;
     case "restoreall": { const all = (FS["/trash"] || []).slice(); all.forEach(e => { (FS[e.from || HOME] = FS[e.from || HOME] || []).push(e); }); FS["/trash"] = []; clearCache(); render(); toast(all.length + " restored"); break; }
     case "emptyt": FS["/trash"] = []; clearCache(); render(); toast("Trash emptied"); break;
-    case "compress": if (target) { toast("Compressing " + target.name + "…"); } break;
-    case "extract": if (target) { const src = join(p.path, target.name); const items = ARCHIVES[src] || []; const dest = join(p.path, target.name.replace(/\.[^.]+$/, "")); FS[dest] = items.map(x => Object.assign({}, x)); clearCache(); render(); toast("Extracted " + items.length + " items"); } break;
+    case "compress": if (target) { runOp("Compress " + target.name, 1100, () => toast("ZIP ready: " + target.name.replace(/\.[^.]+$/, "") + ".zip")); } break;
+    case "extract": if (target) {
+        const src = join(p.path, target.name);
+        const items = ARCHIVES[src] || [];
+        const dest = join(p.path, target.name.replace(/\.[^.]+$/, ""));
+        runOp("Extract " + target.name, 1200, () => {
+          FS[dest] = items.map(x => Object.assign({}, x));
+          clearCache(); render();
+          toast("Extracted " + items.length + " items");
+        });
+      }
+      break;
     case "browse": if (target) navTo(join(p.path, target.name)); break;
     case "copypath": if (target) toast("Copied: " + join(p.path, target.name)); break;
     case "props": openProps(target); break;
@@ -1392,17 +1465,22 @@ function moveEntryTo(entry, destDir) {
 function pasteInto(dir) {
   if (!state.clip) return;
   const src = state.clip.entry;
-  const arr = FS[dir] = FS[dir] || [];
-  if (state.clip.cut) {
-    const loc = locate(src);
-    if (loc) (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
-    arr.push(src); state.clip = null;
-    toast("Moved");
-  } else {
-    arr.push(Object.assign({}, src, { name: copyName(src) }));
-    toast("Copied");
-  }
-  clearCache(); render();
+  const cut = state.clip.cut;
+  const label = (cut ? "Move: " : "Copy: ") + src.name;
+  runOp(label, 700, () => {
+    const arr = FS[dir] = FS[dir] || [];
+    if (cut) {
+      const loc = locate(src);
+      if (loc) (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
+      arr.push(src);
+      state.clip = null;
+      toast("Moved");
+    } else {
+      arr.push(Object.assign({}, src, { name: copyName(src) }));
+      toast("Copied");
+    }
+    clearCache(); render();
+  });
 }
 function trashSelection(target) {
   const list = target ? [target] : selectionEntries().map(realEntry);
@@ -1413,17 +1491,19 @@ function trashSelection(target) {
   }
   const trash = FS["/trash"] = FS["/trash"] || [];
   const moved = [];
-  list.forEach(e => {
-    const loc = locate(e);
-    if (!loc) return;
-    (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
-    const copy = Object.assign({}, e, { from: loc.key });
-    trash.push(copy); moved.push(copy);
+  runOp("Move to Trash · " + list.length + " item", 620, () => {
+    list.forEach(e => {
+      const loc = locate(e);
+      if (!loc) return;
+      (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
+      const copy = Object.assign({}, e, { from: loc.key });
+      trash.push(copy); moved.push(copy);
+    });
+    if (moved.length) pushUndo("trash", { items: moved });
+    cur().sel = new Set(); cur().primary = -1;
+    clearCache(); render();
+    toast(moved.length + " item trash me");
   });
-  if (moved.length) pushUndo("trash", { items: moved });
-  cur().sel = new Set(); cur().primary = -1;
-  clearCache(); render();
-  toast(moved.length + " item trash me");
 }
 function restoreSelection(target) {
   const list = target ? [target] : selectionEntries();
@@ -1735,7 +1815,14 @@ document.querySelectorAll("#seg button").forEach(b => b.onclick = () => {
   cur().sel = new Set(); cur().primary = -1;
   render();
 });
-document.getElementById("search").oninput = ev => { state.filter = ev.target.value; cur().mode = "browse"; render(); };
+document.getElementById("search").oninput = (() => {
+  let t = null;
+  return ev => {
+    const v = ev.target.value;
+    clearTimeout(t);
+    t = setTimeout(() => { state.filter = v; cur().mode = "browse"; render(); }, 90);
+  };
+})();
 document.getElementById("search").onkeydown = ev => {
   if (ev.key === "Enter") runSearch(ev.target.value);
   if (ev.key === "Escape") { ev.target.value = ""; state.filter = ""; cur().mode = "browse"; render(); }
@@ -1808,7 +1895,7 @@ document.addEventListener("keydown", ev => {
 });
 
 state.tabsState = [state.panes];
-document.getElementById("stamp").textContent = "v0.6";
+document.getElementById("stamp").textContent = "v0.7";
 render();
 </script>
 </body>

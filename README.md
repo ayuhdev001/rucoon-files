@@ -65,6 +65,20 @@ sudo apt install ./rustyfm_0.1.0_amd64.deb
 RUSTYFM_BIN=target/release/rustyfm ./build-deb.sh
 ```
 
+## Cloud accounts (real, via rclone)
+
+Header ke cloud icon se window khulti hai: accounts list, **Mount / Unmount / Open**,
+ aur "Add account" jo terminal me `rclone config` khol deta hai. RustyFM khud koi
+token store nahi karta — rclone OAuth sambhalta hai, mount `~/Cloud/<name>` pe aata hai.
+
+Poora setup (OneDrive, Google Drive, Dropbox, auto-mount, security):
+[`docs/CLOUD_SETUP.md`](docs/CLOUD_SETUP.md)
+
+```bash
+sudo apt install rclone
+rclone config          # n -> onedrive -> web browser login
+```
+
 ## Design preview (browser mock)
 
 `design/ui-preview.html` is the Finder-style UI, clickable in any browser: columns

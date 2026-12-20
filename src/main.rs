@@ -1,3 +1,4 @@
+mod cloud;
 mod fsutil;
 mod pane;
 mod preview;
@@ -146,6 +147,8 @@ fn build_ui(app: &gtk::Application) {
     new_tab_btn.set_tooltip_text(Some("Naya tab (Ctrl+T)"));
     let split_btn = gtk::Button::from_icon_name("view-dual-symbolic");
     split_btn.set_tooltip_text(Some("Dual pane (F3)"));
+    let cloud_btn = gtk::Button::from_icon_name("folder-remote-symbolic");
+    cloud_btn.set_tooltip_text(Some("Cloud accounts (rclone)"));
     let search = gtk::SearchEntry::new();
     search.set_placeholder_text(Some("Search (Ctrl+F)"));
     search.set_width_chars(22);
@@ -155,6 +158,7 @@ fn build_ui(app: &gtk::Application) {
     preview_btn.set_tooltip_text(Some("Preview pane (F7)"));
     header.pack_start(&new_tab_btn);
     header.pack_start(&split_btn);
+    header.pack_start(&cloud_btn);
     header.pack_end(&preview_btn);
     header.pack_end(&search);
     window.set_titlebar(Some(&header));
@@ -533,6 +537,10 @@ fn build_ui(app: &gtk::Application) {
     {
         let f = split_fn.clone();
         split_btn.connect_clicked(move |_| f());
+    }
+    {
+        let win = window.clone();
+        cloud_btn.connect_clicked(move |_| cloud::open(&win));
     }
     {
         let active = active.clone();

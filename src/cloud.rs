@@ -85,9 +85,9 @@ pub fn mount(name: &str) -> Result<PathBuf, String> {
             "--daemon",
         ])
         .status()
-        .map_err(|e| format!("rclone chalu nahi hua: {}", e))?;
+        .map_err(|e| format!("rclone could not start: {}", e))?;
     if !status.success() {
-        return Err("rclone mount fail — `rclone mount` manually chala ke error dekho".into());
+        return Err("rclone mount failed - run `rclone mount` manually to see the error".into());
     }
     // daemon mode returns immediately; give FUSE a moment to appear
     for _ in 0..20 {
@@ -110,7 +110,7 @@ pub fn unmount(name: &str) -> Result<(), String> {
     let umount = Command::new("umount").arg(&mp).status();
     match umount {
         Ok(s) if s.success() => Ok(()),
-        _ => Err("unmount fail".into()),
+        _ => Err("unmount failed".into()),
     }
 }
 
@@ -134,14 +134,14 @@ fn rclone_type(i: usize) -> &'static str {
     }
 }
 
-/// OAuth token ko rclone config me likh deta hai, taaki Mount kaam kare.
+/// Writes the OAuth token into the rclone config so Mount works.
 fn register_remote(i: usize, name: &str) -> Result<(), String> {
     let key = oauth::PROVIDERS[i].key;
-    let token = oauth::token_for(key).ok_or_else(|| "token nahi mila".to_string())?;
+    let token = oauth::token_for(key).ok_or_else(|| "token not found".to_string())?;
     let (cid, secret) = oauth::client_creds(key);
     if !rclone_available() {
         return Err(
-            "Login ho gaya (token save). Mount ke liye rclone chahiye: sudo apt install rclone"
+            "Signed in (token saved). rclone is needed to mount: sudo apt install rclone"
                 .to_string(),
         );
     }
@@ -162,7 +162,7 @@ fn register_remote(i: usize, name: &str) -> Result<(), String> {
     }
 }
 
-/// Pehle se mounted system accounts: GVfs (GNOME/KDE Online Accounts) aur rclone.
+/// Already mounted system accounts: GVfs (GNOME/KDE Online Accounts) and rclone.
 pub fn system_accounts() -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
     if let Some(rt) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) {
@@ -205,7 +205,7 @@ fn spawn_terminal(command: &str) {
             return;
         }
     }
-    eprintln!("koi terminal nahi mila — manually chalao: {}", command);
+    eprintln!("no terminal found - run it manually: {}", command);
 }
 
 /// Cloud window: accounts, mount/unmount, add account through `rclone config`.
@@ -244,7 +244,7 @@ pub fn open(parent: &gtk::ApplicationWindow) {
 
     if !rclone_available() {
         let hint = gtk::Label::new(Some(
-            "rclone install nahi hai.\n\nDebian/Ubuntu:  sudo apt install rclone\nFedora:  sudo dnf install rclone\nArch:  sudo pacman -S rclone\n\nUske baad \"Add account\" se OneDrive / Google Drive / Dropbox jodo.",
+            "rclone is not installed.\n\nDebian/Ubuntu:  sudo apt install rclone\nFedora:  sudo dnf install rclone\nArch:  sudo pacman -S rclone\n\nThen use \"Add account\" to connect OneDrive / Google Drive / Dropbox.",
         ));
         hint.set_xalign(0.0);
         hint.set_wrap(true);
@@ -255,14 +255,14 @@ pub fn open(parent: &gtk::ApplicationWindow) {
         return;
     }
 
-    // one-click sign in (OAuth + PKCE, token sirf is machine pe)
+    // one-click sign in (OAuth + PKCE, token stays on this machine)
     let signin = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     for i in 0..oauth::PROVIDERS.len() {
         let btn = gtk::Button::with_label(&format!("Sign in · {}", oauth::PROVIDERS[i].label));
         let status2 = status.clone();
         btn.connect_clicked(move |_| {
             status2.set_text(&format!(
-                "{} — browser me login karo, phir Allow dabao…",
+                "{} — sign in through the browser, then press Allow...",
                 oauth::PROVIDERS[i].label
             ));
             let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
@@ -277,7 +277,7 @@ pub fn open(parent: &gtk::ApplicationWindow) {
                         let name = remote_name(i);
                         match register_remote(i, &name) {
                             Ok(()) => status3
-                                .set_text(&format!("{} connected — ab Mount dabao", name)),
+                                .set_text(&format!("{} connected - press Mount", name)),
                             Err(e) => status3.set_text(&e),
                         }
                         glib::ControlFlow::Break
@@ -309,7 +309,7 @@ pub fn open(parent: &gtk::ApplicationWindow) {
             }
             let remotes = list_remotes();
             if remotes.is_empty() {
-                let l = gtk::Label::new(Some("Koi account nahi — \"Add account\" dabao."));
+                let l = gtk::Label::new(Some("No accounts yet - use \"Add account\"."));
                 l.set_xalign(0.0);
                 l.set_margin_top(8);
                 list.append(&l);
@@ -353,7 +353,7 @@ pub fn open(parent: &gtk::ApplicationWindow) {
                                 Err(e) => status.set_text(&e),
                             }
                         } else {
-                            status.set_text(&format!("Mounting {} …", rname));
+                            status.set_text(&format!("Mounting {} ...", rname));
                             match mount(&rname) {
                                 Ok(p) => {
                                     status.set_text(&format!("Mounted at {}", p.to_string_lossy()));
@@ -373,7 +373,7 @@ pub fn open(parent: &gtk::ApplicationWindow) {
                         if p.exists() {
                             open_in_file_manager(&p);
                         } else {
-                            status.set_text("Pehle Mount karo");
+                            status.set_text("Mount it first");
                         }
                     });
                 }
@@ -415,7 +415,7 @@ pub fn open(parent: &gtk::ApplicationWindow) {
         let fill = fill.clone();
         let status = status.clone();
         add.connect_clicked(move |_| {
-            status.set_text("Terminal me rclone config — naya remote banao, phir Refresh dabao");
+            status.set_text("Running rclone config in a terminal - create the remote, then press Refresh");
             spawn_terminal("rclone config");
             let fill = fill.clone();
             glib::timeout_add_seconds_local(3, move || {

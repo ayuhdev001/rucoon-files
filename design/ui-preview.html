@@ -1245,7 +1245,7 @@ function renderInfo() {
     `<button class="pbtn" id="btnTag">Tags</button>`;
   document.getElementById("btnTag").onclick = () => {
     const real = realEntry(e);
-    prompt_("Tags (comma se alag)", (real.tags || []).join(", "), v => {
+    prompt_("Tags (comma separated)", (real.tags || []).join(", "), v => {
       real.tags = v.split(",").map(s => s.trim()).filter(Boolean); clearCache(); render();
     });
   };
@@ -1382,7 +1382,7 @@ function doAction(act, entry) {
       break;
     case "batchrename": {
       const list = selectionEntries().map(realEntry);
-      if (list.length < 2) { toast("2+ items select karo"); break; }
+      if (list.length < 2) { toast("2+ items select do"); break; }
       prompt_("Batch rename (" + list.length + " items)", "item", v => {
         if (!v.trim()) return;
         const base = v.trim();
@@ -1452,7 +1452,7 @@ function moveEntryTo(entry, destDir) {
   if (!entry || !destDir) return;
   const loc = locate(entry);
   if (!loc) return;
-  if (loc.key === destDir) { toast("Yahi folder hai"); return; }
+  if (loc.key === destDir) { toast("Already in this folder"); return; }
   (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
   (FS[destDir] = FS[destDir] || []).push(entry);
   clearCache(); render();
@@ -1499,7 +1499,7 @@ function trashSelection(target) {
     if (moved.length) pushUndo("trash", { items: moved });
     cur().sel = new Set(); cur().primary = -1;
     clearCache(); render();
-    toast(moved.length + " item trash me");
+    toast(moved.length + " item(s) moved to Trash");
   });
 }
 function restoreSelection(target) {
@@ -1514,7 +1514,7 @@ function restoreSelection(target) {
 function pushUndo(kind, payload) { state.undo.push({ kind, payload }); if (state.undo.length > 60) state.undo.shift(); }
 function undo() {
   const op = state.undo.pop();
-  if (!op) { toast("Undo khali"); return; }
+  if (!op) { toast("Nothing to undo"); return; }
   if (op.kind === "trash") op.payload.items.forEach(e => { FS["/trash"] = FS["/trash"].filter(x => x !== e); (FS[e.from || HOME] = FS[e.from || HOME] || []).push(e); });
   else if (op.kind === "rename") op.payload.entry.name = op.payload.old;
   else if (op.kind === "create") FS[op.payload.path] = (FS[op.payload.path] || []).filter(x => x !== op.payload.entry);
@@ -1580,7 +1580,7 @@ function renderCloudModal() {
 
 function accountsHTML() {
   if (!state.cloud.length)
-    return `<div style="color:var(--text2);font-size:12px;padding:2px 0 4px">Koi account connected nahi.</div>`;
+    return `<div style="color:var(--text2);font-size:12px;padding:2px 0 4px">No account connected.</div>`;
   return state.cloud.map((c, i) => {
     const pct = Math.round(c.used / c.total * 100);
     const qcls = pct > 90 ? "bad" : pct > 75 ? "warn" : "";
@@ -1632,7 +1632,7 @@ function authHTML() {
       <div class="authhead">${icon("cloud", 30, "var(--accent)")}<b>${esc(prov)}</b></div>
       <div style="font-size:12.5px">RustyFM ko ye access chahiye:</div>
       <ul class="scopes">${scopes}</ul>
-      <div style="font-size:11.5px;color:var(--text2)">Allow karne pe browser redirect hota hai aur app ko refresh token milta hai — usi se background sync chalta hai.</div>
+      <div style="font-size:11.5px;color:var(--text2)">After you press Allow, the browser redirects back and the app receives a refresh token that keeps the sync running.</div>
       <div class="row"><button class="pbtn" id="deny">Deny</button><button class="pbtn primary" id="allow">Allow access</button></div>
     </div>`;
 }
@@ -1641,7 +1641,7 @@ function bindAuth() {
   document.getElementById("deny").onclick = () => { wizard.step = "list"; renderCloudModal(); toast("Sign-in cancel"); };
   document.getElementById("allow").onclick = () => {
     const btn = document.getElementById("allow");
-    btn.disabled = true; btn.textContent = "Token exchange…";
+    btn.disabled = true; btn.textContent = "Exchanging token...";
     setTimeout(() => {
       const acc = {
         provider: wizard.prov, email: wizard.email || "you@example.com",

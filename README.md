@@ -1,145 +1,171 @@
 # RustyFM
 
-A fast GTK4 file manager written in Rust. Every disk operation — listing, sizes,
-timestamps, search, copy, move — runs on a worker thread, so a slow network share
-or a folder with 100k files never freezes the window.
+A fast GTK4 file manager written in Rust for Linux and Windows.
 
-**Browser preview:** <https://ayuhdev001.github.io/rucoon-files/> (same UI mock,
-GitHub Pages se serve hota hai)
+Every disk operation (listing, sizes, timestamps, search, copy, move) runs on a
+worker thread, so a slow network share or a folder with 100,000 files never freezes
+the window.
 
-## Install (har distro)
+![RustyFM](docs/screenshot-light.png)
 
-| Distro | Kaise |
+**Browser preview of the UI:** <https://ayuhdev001.github.io/rucoon-files/>
+
+---
+
+## Quick install (one line per distro)
+
+**Debian / Ubuntu / Mint / Pop!\_OS**
+```bash
+sudo apt install -y git build-essential pkg-config libgtk-4-dev libssl-dev cargo && git clone https://github.com/ayuhdev001/rucoon-files && cd rucoon-files && cargo build --release && sudo install -Dm755 target/release/rustyfm /usr/local/bin/rustyfm && rustyfm
+```
+
+**Fedora / RHEL / openSUSE**
+```bash
+sudo dnf install -y git gcc pkgconf-pkg-config gtk4-devel openssl-devel cargo && git clone https://github.com/ayuhdev001/rucoon-files && cd rucoon-files && cargo build --release && sudo install -Dm755 target/release/rustyfm /usr/local/bin/rustyfm && rustyfm
+```
+
+**Arch / Manjaro / EndeavourOS**
+```bash
+sudo pacman -S --noconfirm git base-devel gtk4 openssl rust && git clone https://github.com/ayuhdev001/rucoon-files && cd rucoon-files && cargo build --release && sudo install -Dm755 target/release/rustyfm /usr/local/bin/rustyfm && rustyfm
+```
+
+**Any distro, no install (AppImage)**
+```bash
+sudo apt install -y git build-essential pkg-config libgtk-4-dev libssl-dev cargo && git clone https://github.com/ayuhdev001/rucoon-files && cd rucoon-files && bash packaging/appimage.sh && chmod +x rustyfm-*.AppImage && ./rustyfm-*.AppImage
+```
+
+**Windows 10 / 11 (MSYS2 → UCRT64 shell)**
+```bash
+pacman -S --noconfirm git mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-rust && git clone https://github.com/ayuhdev001/rucoon-files && cd rucoon-files && cargo build --release && ./target/release/rustyfm.exe
+```
+
+Prebuilt packages (`.deb`, `.rpm`, `.AppImage`, `rustyfm.exe`) are attached to every
+CI run: repo → **Actions** → latest `build` run → **Artifacts**.
+
+---
+
+## Full guide
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/ayuhdev001/rucoon-files
+cd rucoon-files
+```
+
+No git? Download the ZIP from the repo page (**Code → Download ZIP**), extract it,
+then open a terminal inside that folder.
+
+### 2. Install build dependencies
+
+| Distro | Command |
 | --- | --- |
-| Debian / Ubuntu / Mint / Pop | `bash build-deb.sh` → `sudo apt install ./rustyfm_0.1.0_amd64.deb` |
-| Fedora / RHEL / openSUSE | `rpmbuild -bb packaging/rustyfm.spec` → `sudo dnf install rustyfm-0.1.0-1.*.rpm` |
-| Arch / Manjaro / Endeavour | `cd packaging && makepkg -si` (PKGBUILD) |
-| Koi bhi distro (no install) | `bash packaging/appimage.sh` → `.AppImage` chalao |
-| Flatpak | `flatpak-builder --user --install build packaging/dev.ayush.RustyFM.yml` |
-| Source | `cargo build --release` |
-| Windows 10 / 11 | MSYS2 se build — [`docs/WINDOWS.md`](docs/WINDOWS.md) |
+| Debian / Ubuntu / Mint / Pop!\_OS | `sudo apt install build-essential pkg-config libgtk-4-dev libssl-dev cargo` |
+| Fedora / RHEL | `sudo dnf install gcc pkgconf-pkg-config gtk4-devel openssl-devel cargo` |
+| Arch / Manjaro | `sudo pacman -S base-devel gtk4 openssl rust` |
+| openSUSE | `sudo zypper install gcc pkg-config gtk4-devel libopenssl-devel cargo` |
 
-Sab packages GitHub Actions se bhi bante hain (`.github/workflows/build.yml`):
-har push pe deb, rpm, arch package aur AppImage artifacts mil jaate hain.
+### 3. Build and run
 
-## Features (v0.1)
+```bash
+cargo build --release     # first build takes 10-15 minutes
+./target/release/rustyfm
+```
 
-- Tabs (Ctrl+T) and dual pane (F3)
-- Sidebar with XDG folders, mounts from /media, /run/media, /mnt, trash
-- Details view: icon, name, size, modified time
-- Live preview pane (F7): images, text/code peek, tags, file info
-- Recursive name search (Ctrl+F) from the current folder, capped at 2000 hits
-- File operations: copy (Ctrl+C), cut (Ctrl+X), paste (Ctrl+V), rename (F2),
-  move to trash (Delete), new folder (Ctrl+Shift+N style via Ctrl+N)
-- Colour tags per file (Ctrl+D), stored in `~/.config/rustyfm/tags.tsv`
-- Network locations through GVfs: type `smb://server/share`, `sftp://`, `ftp://`
-  or `dav://` in the path bar and it mounts with `gio mount`
-- Open in terminal (F4), open file with the default app (Enter)
+Install it system-wide so it appears in the app menu:
 
-## Keyboard
+```bash
+sudo install -Dm755 target/release/rustyfm /usr/local/bin/rustyfm
+sudo install -Dm644 packaging/rustyfm.desktop /usr/share/applications/rustyfm.desktop
+sudo install -Dm644 packaging/rustyfm.svg /usr/share/icons/hicolor/scalable/apps/rustyfm.svg
+```
+
+### 4. Use it
 
 | Key | Action |
 | --- | --- |
-| Ctrl+T | New tab |
-| F3 | Toggle dual pane |
-| F7 | Toggle preview pane |
-| Ctrl+F | Search |
-| Ctrl+L | Focus the path bar |
-| Alt+Up | Parent folder |
-| F5 | Refresh |
-| F2 | Rename |
-| Delete | Move to trash |
-| Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste |
-| Ctrl+N | New folder |
-| Ctrl+D | Edit tags |
-| F4 | Open a terminal here |
+| `Ctrl+T` | New tab |
+| `F3` | Toggle dual pane |
+| `F7` | Toggle preview pane |
+| `Ctrl+F` | Search |
+| `Ctrl+L` | Focus the path bar |
+| `Alt+Up` | Parent folder |
+| `F5` | Refresh |
+| `F2` | Rename |
+| `Delete` | Move to trash |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste |
+| `Ctrl+N` | New folder |
+| `Ctrl+D` | Edit tags |
+| `F4` | Open a terminal in this folder |
 
-## Build
+Right-click any file for the full action menu. Type `smb://server/share`,
+`sftp://host` or `ftp://host` in the path bar to mount a network location.
 
-Requirements: Rust 1.70+, GTK 4 development headers.
+---
 
-```bash
-# Debian / Ubuntu
-sudo apt install build-essential pkg-config libgtk-4-dev cargo
+## Features
 
-# Fedora
-sudo dnf install gcc pkgconf-pkg-config gtk4-devel cargo
+- Tabs, dual pane, details / icon views
+- Live preview pane: images, text and code peek, tags, file info
+- Recursive name search with highlight
+- Copy, cut, paste, rename, duplicate, move to trash, new folder/file
+- Colour tags stored in `~/.config/rustyfm/tags.tsv`
+- Network shares through GVfs (`smb://`, `sftp://`, `ftp://`, `dav://`)
+- Cloud accounts through rclone, plus optional one-click OAuth sign-in
+- Every disk operation runs off the UI thread
 
-# Arch
-sudo pacman -S base-devel pkgconf gtk4 rust
-```
+## Cloud accounts (optional)
 
-Then:
+Two paths, both optional:
 
-```bash
-cargo run --release          # run it
-./build-deb.sh               # build rustyfm_0.1.0_amd64.deb
-sudo apt install ./rustyfm_0.1.0_amd64.deb
-```
+- **System accounts** — anything already mounted by GNOME/KDE Online Accounts, GVfs or
+  rclone shows up in the Cloud window with an **Open** button
+- **One-click sign in** — header cloud icon → `Sign in · OneDrive / Google Drive /
+  Dropbox` → approve in the browser → **Mount** gives you `~/Cloud/<name>`
 
-`build-deb.sh` also accepts a prebuilt binary, which is handy for CI:
+Setup details:
 
-```bash
-RUSTYFM_BIN=target/release/rustyfm ./build-deb.sh
-```
+- [`docs/REGISTER_APPS.md`](docs/REGISTER_APPS.md) — register the OAuth app (once)
+- [`docs/CLOUD_SETUP.md`](docs/CLOUD_SETUP.md) — mount, auto-mount, troubleshooting
+- [`docs/WINDOWS.md`](docs/WINDOWS.md) — Windows notes
 
-## Cloud accounts
+## Packaging
 
-Do raaste hain:
+| Target | Command |
+| --- | --- |
+| Debian package | `bash build-deb.sh` |
+| RPM | `rpmbuild -bb --nodeps packaging/rustyfm.spec` |
+| Arch package | `cd packaging && makepkg -si` |
+| AppImage | `bash packaging/appimage.sh` |
+| Flatpak | `flatpak-builder --user --install build packaging/dev.ayush.RustyFM.yml` |
 
-- **System accounts** — jo pehle se mounted hain (GNOME/KDE Online Accounts, GVfs,
-rclone) window me "system" ke saath dikhte hain, bas **Open** dabao
-- **One-click sign in** — header ka cloud icon → `Sign in · OneDrive / Google Drive /
-Dropbox` → browser me Allow → token `~/.config/rustyfm/tokens.json` (0600) me, phir
-**Mount** se `~/Cloud/<name>`
+CI (`.github/workflows/build.yml`) builds deb, rpm, Arch package, AppImage and the
+Windows binary on every push.
 
-App registration (ek baar, developer ke liye): [`docs/REGISTER_APPS.md`](docs/REGISTER_APPS.md)
-Mount / auto-mount / troubleshooting: [`docs/CLOUD_SETUP.md`](docs/CLOUD_SETUP.md)
-
-```bash
-sudo apt install rclone
-```
-
-## Design preview (browser mock)
-
-`design/ui-preview.html` is the Finder-style UI, clickable in any browser: columns
-view, list/grid views, auto-organize grouping, tags, right-click menu (Dolphin-level
-actions), light/dark glass theme and the cloud sign-in flow. It is a design
-reference only — the real app is the GTK4 code in `src/`.
-
-![Light](docs/screenshot-light.png)
-![Dark](docs/screenshot-dark.png)
-
-## Push to GitHub
-
-```bash
-git init
-git add .
-git commit -m "RustyFM v0.1: GTK4 file manager + Finder-style UI preview"
-git branch -M main
-git remote add origin https://github.com/<your-user>/rustyfm.git
-git push -u origin main
-```
-
-## Layout
+## Project layout
 
 ```
 src/main.rs      window, header bar, tabs, sidebar, shortcuts, dialogs
-src/pane.rs      one file pane: path bar + list, worker-thread loading
+src/pane.rs      file pane: path bar + list, worker-thread loading
 src/preview.rs   preview pane: picture / text peek / tags / info
 src/fsutil.rs    listing, sizes, search, copy/move/trash, tags, GVfs mount
-packaging/       .desktop entry, icon, Debian control template
+src/cloud.rs     rclone remotes: list, mount, unmount, system accounts
+src/oauth.rs     one-click OAuth2 (PKCE) for OneDrive / Google Drive / Dropbox
+design/          clickable UI mock (design/ui-preview.html)
+packaging/       desktop entry, icon, deb/rpm/arch/appimage/flatpak files
+docs/            setup guides and screenshots
 ```
 
-## Not in v0.1 (next up)
+## Troubleshooting
 
-- Archives opened like folders (zip/7z/rar/tar/iso)
-- Drag and drop between panes, and dragging files out to other apps
-- Thumbnails through the system thumbnailers
-- Disk usage treemap (`fsutil::dir_size` is already there, no UI yet)
-- Bulk rename, undo/redo
-- Sorting by clicking column headers
+| Problem | Fix |
+| --- | --- |
+| `error: failed to run custom build command for gtk4-sys` | GTK4 development headers missing — install `libgtk-4-dev` / `gtk4-devel` |
+| `cargo: command not found` | Install Rust: `curl https://sh.rustup.rs -sSf \| sh` |
+| Window opens but fonts look wrong | Install `fonts-dejavu` (Linux) or `mingw-w64-ucrt-x86_64-ttf-dejavu` (Windows) |
+| `rustyfm.exe` missing DLLs on Windows | Add `C:\msys64\ucrt64\bin` to `PATH` |
+| Cloud button does nothing | rclone not installed — `sudo apt install rclone` |
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).

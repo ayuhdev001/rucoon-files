@@ -1,15 +1,17 @@
-# App registration — ek baar karna hai, phir user ke liye 1 click
+# App registration (one time, then users need one click)
 
-RustyFM do tarah se cloud dikhata hai:
+RustyFM shows cloud storage in two ways:
 
-1. **System accounts** — jo pehle se mounted hain (GNOME/KDE Online Accounts, GVfs, rclone mount). User ke liye zero setup.
-2. **One-click sign in** — app khud OAuth karta hai (PKCE), token sirf us machine pe rehta hai.
+1. **System accounts** — already mounted by GNOME/KDE Online Accounts, GVfs or rclone.
+   Zero setup for the user.
+2. **One-click sign in** — the app runs OAuth itself (PKCE); the token stays on that
+   machine.
 
-One-click ke liye **tum (developer) ek baar** app register karte ho, client ID code me
-ya `~/.config/rustyfm/oauth.json` me daalte ho. Uske baad har user sirf
-"Sign in · OneDrive" dabata hai → browser → Allow → done.
+For the one-click flow, **you (the developer) register the app once**, put the client
+ID in `~/.config/rustyfm/oauth.json` (or bake it into `src/oauth.rs`). After that every
+user just clicks **Sign in** → browser → Allow → done.
 
-Redirect URI (teeno me same):
+Redirect URI for all three providers:
 
 ```
 http://127.0.0.1:53682/callback
@@ -19,63 +21,67 @@ http://127.0.0.1:53682/callback
 
 ## 1. OneDrive (Microsoft Entra / Azure)
 
-1. <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations** → **New registration**
+1. Open <https://portal.azure.com> → **Microsoft Entra ID** → **App registrations** → **New registration**
 2. Name: `RustyFM`
-3. Supported account types: **Personal Microsoft accounts only** (ya "Accounts in any organizational directory and personal Microsoft accounts")
-4. **Redirect URI**: platform **Mobile and desktop applications** → `http://127.0.0.1:53682/callback`
-5. **Register** → **Overview** se **Application (client) ID** copy karo
-6. **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**:
+3. Supported account types: **Personal Microsoft accounts** (or "Accounts in any
+   organizational directory and personal Microsoft accounts")
+4. **Redirect URI**: platform **Mobile and desktop applications** →
+   `http://127.0.0.1:53682/callback`
+5. **Register**, then copy **Application (client) ID** from **Overview**
+6. **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated**:
    - `Files.ReadWrite.All`
    - `offline_access`
    - `User.Read`
-   → **Grant admin consent** (personal account me zarurat nahi)
-7. Client secret **nahi** chahiye (public client + PKCE)
-8. Client ID daalo:
-   ```bash
-   mkdir -p ~/.config/rustyfm
-   cat > ~/.config/rustyfm/oauth.json <<'EOF'
-   {"microsoft": {"client_id": "YOUR-CLIENT-ID", "client_secret": ""}}
-   EOF
-   chmod 600 ~/.config/rustyfm/oauth.json
-   ```
+7. No client secret needed (public client + PKCE)
+8. Save the ID:
+
+```bash
+mkdir -p ~/.config/rustyfm
+cat > ~/.config/rustyfm/oauth.json <<'JSON'
+{"microsoft": {"client_id": "YOUR-CLIENT-ID", "client_secret": ""}}
+JSON
+chmod 600 ~/.config/rustyfm/oauth.json
+```
 
 ## 2. Google Drive (Google Cloud Console)
 
-1. <https://console.cloud.google.com> → naya project banao (ya existing)
+1. Open <https://console.cloud.google.com> → create (or pick) a project
 2. **APIs & Services → Library** → *Google Drive API* → **Enable**
-3. **APIs & Services → OAuth consent screen** → **External** → app name, support email, developer email → Save
-   - Publishing status **Testing** rakho to sirf tumhare test users login karenge; public ke liye **Publish**
+3. **APIs & Services → OAuth consent screen** → **External** → app name, support
+   email, developer email → Save. Keep status **Testing** for private use, **Publish**
+   for public release
 4. **Credentials → Create credentials → OAuth client ID**
    - Application type: **Desktop app**
    - Name: `RustyFM`
-   - **Create** → **Client ID** aur **Client secret** copy karo
-5. Redirect URI add karne ki zarurat nahi (desktop app loopback allow karta hai), par chaho to
-   **Authorized redirect URIs** me `http://127.0.0.1:53682/callback` add kar do
-6. Dono value daalo:
-   ```json
-   {"google": {"client_id": "…apps.googleusercontent.com", "client_secret": "…"}}
-   ```
+   - Copy **Client ID** and **Client secret**
+5. Add to the config file:
+
+```json
+{"google": {"client_id": "….apps.googleusercontent.com", "client_secret": "…"}}
+```
 
 ## 3. Dropbox
 
-1. <https://www.dropbox.com/developers/apps> → **Create app**
-2. Choose an API: **Scoped access**
-3. Choose the type of access: **Full Dropbox** (ya *App folder* — kam permission)
-4. Name: `RustyFM` → **Create app**
-5. **Permissions** tab: `files.content.read`, `files.content.write`, `account_info.read` tick → **Submit**
-6. **Settings** tab → **App key** / **App secret**
-7. **Redirect URIs** me `http://127.0.0.1:53682/callback` add karo → **Add**
-8. Daalo:
-   ```json
-   {"dropbox": {"client_id": "APP-KEY", "client_secret": "APP-SECRET"}}
-   ```
+1. Open <https://www.dropbox.com/developers/apps> → **Create app**
+2. API: **Scoped access**; access type: **Full Dropbox** (or *App folder* for less access)
+3. Name: `RustyFM` → **Create app**
+4. **Permissions** tab: tick `files.content.read`, `files.content.write`,
+   `account_info.read` → **Submit**
+5. **Settings** tab: copy **App key** and **App secret**
+6. Add `http://127.0.0.1:53682/callback` under **Redirect URIs** → **Add**
+7. Add to the config file:
+
+```json
+{"dropbox": {"client_id": "APP-KEY", "client_secret": "APP-SECRET"}}
+```
 
 ---
 
-## Client ID code me bake karna (optional, best UX)
+## Baking the client ID into the app (best UX)
 
-`src/oauth.rs` me `client_creds()` sabse pehle `oauth.json` dekhta hai, phir env var,
-phir hardcoded default. Public repo me secret na daalo — sirf client ID:
+`src/oauth.rs` reads the client ID from `oauth.json` first, then from env vars
+(`RUSTYFM_MICROSOFT_CLIENT_ID`, …). For a release build you can hardcode the public
+client IDs:
 
 ```rust
 // src/oauth.rs
@@ -86,34 +92,32 @@ const BAKED: [(&str, &str); 3] = [
 ];
 ```
 
-Google ka client secret public client me "secret" nahi hota, par repo me daalna phir bhi
-avoid karo — user apna `oauth.json` bana le, ya release build me env var se aaye.
+Never commit client secrets. Google's desktop client secret is not really secret, but
+keep it out of the repo anyway — let users supply their own `oauth.json`.
 
-## Token kahan jaata hai
+## Where the token goes
 
 ```
-~/.config/rustyfm/tokens.json   (chmod 600)
+~/.config/rustyfm/tokens.json   (mode 0600)
 ```
 
-Sirf refresh token, us machine pe. Koi server nahi, koi telemetry nahi. Logout:
-`oauth::logout(key)` — file se entry hat jaati hai.
+Only the refresh token, only on that machine. No server, no telemetry. Logout:
+`oauth::logout(key)` removes the entry.
 
-## Mount kaise hota hai
+## Mounting
 
-Login ke baad app token ko `rclone config create` se rclone me likh deta hai, phir
-**Mount** dabane pe:
+After sign-in the app writes the token into rclone (`rclone config create`), so the
+**Mount** button works exactly like the rclone path:
 
 ```
 rclone mount onedrive: ~/Cloud/onedrive --vfs-cache-mode writes --daemon
 ```
 
-Files normal folder ki tarah dikhti hain. Unmount: `fusermount -u ~/Cloud/onedrive`.
+## Release checklist
 
-## Checklist (release se pehle)
-
-- [ ] Teeno apps register ho gaye, redirect URI `http://127.0.0.1:53682/callback`
-- [ ] Client IDs `oauth.json` ya baked const me
-- [ ] `rclone` package recommend me daala (`packaging/control.in`: `Recommends: rclone`)
-- [ ] Token file mode 0600 (code khud set karta hai)
-- [ ] Logout button test kiya
-- [ ] Google consent screen publish (warna sirf test users)
+- [ ] All three apps registered, redirect URI `http://127.0.0.1:53682/callback`
+- [ ] Client IDs in `oauth.json` or baked into `src/oauth.rs`
+- [ ] `rclone` in `Recommends:` of the package
+- [ ] Token file mode 0600 (the code sets it)
+- [ ] Logout tested
+- [ ] Google consent screen published (otherwise only test users can sign in)

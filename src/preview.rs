@@ -128,7 +128,7 @@ impl Preview {
             self.picture.set_visible(false);
             self.text.set_visible(true);
             self.text
-                .set_text("Is type ka preview nahi hai. Enter se default app me khul jayega.");
+                .set_text("No inline preview for this type. Press Enter to open it in the default app.");
         }
 
         let mut info = String::new();

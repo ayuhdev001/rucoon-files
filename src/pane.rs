@@ -38,7 +38,7 @@ impl Pane {
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         bar.add_css_class("pane-bar");
         let up = gtk::Button::from_icon_name("go-up-symbolic");
-        up.set_tooltip_text(Some("Upar jao (Alt+Up)"));
+        up.set_tooltip_text(Some("Go up (Alt+Up)"));
         let path_entry = gtk::Entry::new();
         path_entry.set_hexpand(true);
         path_entry.set_placeholder_text(Some("/path ya smb://server/share"));
@@ -138,7 +138,7 @@ impl Pane {
             return;
         }
         if t.contains("://") {
-            self.status.set_text(&format!("Mount ho raha hai: {}", t));
+            self.status.set_text(&format!("Mounting: {}", t));
             let (tx, rx) = channel::<Option<PathBuf>>();
             let uri = t.clone();
             std::thread::spawn(move || {
@@ -152,7 +152,7 @@ impl Pane {
                 }
                 Ok(None) => {
                     this.status.set_text(
-                        "Mount fail. Terminal me `gio mount smb://server/share` try karo.",
+                        "Mount failed. Try `gio mount smb://server/share` in a terminal.",
                     );
                     glib::ControlFlow::Break
                 }
@@ -165,7 +165,7 @@ impl Pane {
         if p.is_dir() {
             self.navigate(p);
         } else {
-            self.status.set_text(&format!("Folder nahi mila: {}", p.to_string_lossy()));
+            self.status.set_text(&format!("Folder not found: {}", p.to_string_lossy()));
         }
     }
 

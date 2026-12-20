@@ -136,7 +136,7 @@ fn query_param(request: &str, name: &str) -> Option<String> {
     None
 }
 
-/// Reads client id / secret: `~/.config/rustyfm/oauth.json`, then env var.
+/// Reads client id / secret from `~/.config/rustyfm/oauth.json`, then env vars.
 pub fn client_creds(key: &str) -> (String, String) {
     if let Ok(s) = std::fs::read_to_string(creds_path()) {
         if let Ok(v) = serde_json::from_str::<Value>(&s) {
@@ -216,12 +216,12 @@ fn open_browser(url: &str) {
 
 fn wait_for_code(state: &str) -> Result<String, String> {
     let listener = TcpListener::bind(("127.0.0.1", REDIRECT_PORT))
-        .map_err(|e| format!("port {} busy ({}) — dusra browser tab band karo", REDIRECT_PORT, e))?;
+        .map_err(|e| format!("port {} busy ({}) - close the other browser tab", REDIRECT_PORT, e))?;
     listener.set_nonblocking(true).ok();
     let start = Instant::now();
     loop {
         if start.elapsed() > Duration::from_secs(300) {
-            return Err("login timeout — browser me Allow dabaya?".into());
+            return Err("login timed out - did you press Allow in the browser?".into());
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
@@ -239,12 +239,12 @@ fn wait_for_code(state: &str) -> Result<String, String> {
                 );
                 let _ = stream.flush();
                 if let Some(err) = query_param(&req, "error") {
-                    return Err(format!("provider ne mana kiya: {}", err));
+                    return Err(format!("provider refused: {}", err));
                 }
                 if let Some(code) = query_param(&req, "code") {
                     if let Some(st) = query_param(&req, "state") {
                         if st != state {
-                            return Err("state mismatch — request reject".into());
+                            return Err("state mismatch - request rejected".into());
                         }
                     }
                     return Ok(code);
@@ -264,7 +264,7 @@ pub fn login(p: &Provider) -> Result<String, String> {
     let (client_id, client_secret) = client_creds(p.key);
     if client_id.is_empty() {
         return Err(format!(
-            "{} ka client ID nahi hai — docs/REGISTER_APPS.md dekho",
+            "{} has no client ID - see docs/REGISTER_APPS.md",
             p.label
         ));
     }
@@ -303,13 +303,13 @@ pub fn login(p: &Provider) -> Result<String, String> {
     let pairs: Vec<(&str, &str)> = form.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let resp = ureq::post(p.token_url)
         .send_form(&pairs)
-        .map_err(|e| format!("token exchange fail: {}", e))?;
+        .map_err(|e| format!("token exchange failed: {}", e))?;
     let v: Value = resp
         .into_json()
-        .map_err(|e| format!("token response padha nahi ja saka: {}", e))?;
+        .map_err(|e| format!("could not parse the token response: {}", e))?;
     let refresh = v["refresh_token"].as_str().unwrap_or("").to_string();
     if refresh.is_empty() {
-        return Err(format!("refresh token nahi mila: {}", v));
+        return Err(format!("no refresh token received: {}", v));
     }
     store_token(p.key, &refresh)?;
     Ok(refresh)

@@ -1,59 +1,59 @@
-# Windows par RustyFM
+# RustyFM on Windows
 
-GTK4 Windows par chalta hai, par MSYS2 ke through. Do raaste hain.
+GTK4 runs on Windows through MSYS2. Two options.
 
-## 1. Ready binary (aasan)
+## 1. Prebuilt binary (easiest)
 
-GitHub repo → **Actions** tab → latest "build" run → **windows** artifact download karo.
-Usme `rustyfm.exe` hai. Chalane se pehle GTK4 ki DLLs chahiye:
+Repo → **Actions** tab → latest `build` run → download the **windows** artifact.
+It contains `rustyfm.exe`. GTK4 DLLs are still required:
 
 ```powershell
-# MSYS2 install karo (msys2.org), phir MSYS2 MINGW64 shell kholo:
-pacman -S mingw-w64-x86_64-gtk4
-# exe ko isi folder me rakho, ya:
-set PATH=C:\msys64\mingw64\bin;%PATH%
+# Install MSYS2 from msys2.org, then open the "MSYS2 UCRT64" shell:
+pacman -S mingw-w64-ucrt-x86_64-gtk4
+# either run the exe from that shell, or:
+set PATH=C:\msys64\ucrt64\bin;%PATH%
 rustyfm.exe
 ```
 
-## 2. Khud build karna
+## 2. Build it yourself
 
-1. <https://www.msys2.org> se MSYS2 install karo
-2. **MSYS2 MINGW64** shell kholo (PowerShell nahi)
-3. Ye chalao:
+1. Install MSYS2 from <https://www.msys2.org>
+2. Open the **MSYS2 UCRT64** shell (not PowerShell)
+3. Run:
 
 ```bash
 pacman -Syu
-pacman -S mingw-w64-x86_64-gtk4 mingw-w64-x86_64-toolchain \
-          mingw-w64-x86_64-pkgconf mingw-w64-x86_64-rust git
+pacman -S mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-toolchain \
+          mingw-w64-ucrt-x86_64-rust git
 git clone https://github.com/ayuhdev001/rucoon-files.git
 cd rucoon-files
 cargo build --release
 ./target/release/rustyfm.exe
 ```
 
-## DLLs ke saath share karna
+## Shipping the DLLs with the exe
 
-`rustyfm.exe` akele nahi chalega — GTK4 aur uski DLLs chahiye. Ek folder banao:
+`rustyfm.exe` alone will not start — it needs GTK4 and its dependencies:
 
 ```bash
 mkdir dist && cp target/release/rustyfm.exe dist/
-ldd dist/rustyfm.exe | awk '{print $3}' | grep mingw64 | xargs -I{} cp {} dist/
+ldd dist/rustyfm.exe | awk '{print $3}' | grep ucrt64 | xargs -I{} cp {} dist/
 ```
 
-Ab `dist/` folder zip karke kisi ko bhi de sakte ho.
+Zip `dist/` and you can hand it to anyone.
 
-## Kya kaam karta hai / kya nahi
+## What works and what does not
 
 | Feature | Windows |
 | --- | --- |
-| Browsing, tabs, dual pane, preview | Haan |
-| Copy / move / rename / trash | Haan (Recycle Bin `gio` se) |
-| Tags, search | Haan |
-| Cloud (rclone mount) | Nahi — rclone Windows par drive letter deta hai, mount nahi |
-| GVfs network shares (smb://) | Nahi — Windows par `\\server\share` use karo |
+| Browsing, tabs, dual pane, preview | Yes |
+| Copy / move / rename / trash | Yes (Recycle Bin via `gio`) |
+| Tags, search | Yes |
+| Cloud (rclone mount) | No — rclone uses drive letters on Windows, not FUSE mounts |
+| GVfs network shares (`smb://`) | No — use `\\server\share` instead |
 
 ## Problems
 
-- **"libgtk-4-1.dll not found"** → `C:\msys64\mingw64\bin` PATH me daalo
-- **Window khulta hai par khali** → GTK4 ka version purana hai, `pacman -Syu` karo
-- **Fonts ajeeb** → `pacman -S mingw-w64-x86_64-ttf-dejavu`
+- **"libgtk-4-1.dll not found"** → add `C:\msys64\ucrt64\bin` to `PATH`
+- **Window opens but is blank** → outdated GTK4; run `pacman -Syu`
+- **Odd fonts** → `pacman -S mingw-w64-ucrt-x86_64-ttf-dejavu`

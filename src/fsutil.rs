@@ -323,7 +323,7 @@ pub fn rename(p: &Path, new_name: &str) -> io::Result<PathBuf> {
     if dst.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            "us naam ki file pehle se hai",
+            "a file with that name already exists",
         ));
     }
     fs::rename(p, &dst)?;

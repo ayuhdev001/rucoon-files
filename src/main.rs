@@ -145,7 +145,7 @@ fn build_ui(app: &gtk::Application) {
     // ---------- header bar ----------
     let header = gtk::HeaderBar::new();
     let new_tab_btn = gtk::Button::from_icon_name("tab-new-symbolic");
-    new_tab_btn.set_tooltip_text(Some("Naya tab (Ctrl+T)"));
+    new_tab_btn.set_tooltip_text(Some("New tab (Ctrl+T)"));
     let split_btn = gtk::Button::from_icon_name("view-dual-symbolic");
     split_btn.set_tooltip_text(Some("Dual pane (F3)"));
     let cloud_btn = gtk::Button::from_icon_name("folder-remote-symbolic");
@@ -307,7 +307,7 @@ fn build_ui(app: &gtk::Application) {
             let entry = match pane.selected_entry() {
                 Some(e) => e,
                 None => {
-                    status.set_text("Pehle koi file select karo");
+                    status.set_text("Select a file first");
                     return;
                 }
             };
@@ -325,7 +325,7 @@ fn build_ui(app: &gtk::Application) {
                         status2.set_text(&format!("Renamed: {}", name));
                         pane2.reload();
                     }
-                    Err(e) => status2.set_text(&format!("Rename fail: {}", e)),
+                    Err(e) => status2.set_text(&format!("Rename failed: {}", e)),
                 }
             });
         })
@@ -342,16 +342,16 @@ fn build_ui(app: &gtk::Application) {
             let entry = match pane.selected_entry() {
                 Some(e) => e,
                 None => {
-                    status.set_text("Pehle koi file select karo");
+                    status.set_text("Select a file first");
                     return;
                 }
             };
             match fsutil::trash_path(&entry.path) {
                 Ok(()) => {
-                    status.set_text(&format!("Trash me bheja: {}", entry.name));
+                    status.set_text(&format!("Moved to Trash: {}", entry.name));
                     pane.reload();
                 }
-                Err(e) => status.set_text(&format!("Delete fail: {}", e)),
+                Err(e) => status.set_text(&format!("Delete failed: {}", e)),
             }
         })
     };
@@ -376,10 +376,10 @@ fn build_ui(app: &gtk::Application) {
                 }
                 match fsutil::new_folder(&dir, &name) {
                     Ok(_) => {
-                        status2.set_text(&format!("Folder bana: {}", name));
+                        status2.set_text(&format!("Folder created: {}", name));
                         pane2.reload();
                     }
-                    Err(e) => status2.set_text(&format!("Folder fail: {}", e)),
+                    Err(e) => status2.set_text(&format!("Folder failed: {}", e)),
                 }
             });
         })
@@ -398,7 +398,7 @@ fn build_ui(app: &gtk::Application) {
             let entry = match pane.selected_entry() {
                 Some(e) => e,
                 None => {
-                    status.set_text("Pehle koi file select karo");
+                    status.set_text("Select a file first");
                     return;
                 }
             };
@@ -407,7 +407,7 @@ fn build_ui(app: &gtk::Application) {
             let status2 = status.clone();
             let preview2 = preview.clone();
             let win2 = win.clone();
-            ask_text(&win2, "Tags (comma se alag)", &current, move |text| {
+            ask_text(&win2, "Tags (comma separated)", &current, move |text| {
                 let tags: Vec<String> = text
                     .split(',')
                     .map(|s| s.trim().to_string())
@@ -437,7 +437,7 @@ fn build_ui(app: &gtk::Application) {
                     status.set_text(&format!("Copy: {}", e.name));
                     *clip.borrow_mut() = Some((e.path, false));
                 }
-                None => status.set_text("Pehle koi file select karo"),
+                None => status.set_text("Select a file first"),
             }
         })
     };
@@ -456,7 +456,7 @@ fn build_ui(app: &gtk::Application) {
                     status.set_text(&format!("Cut: {}", e.name));
                     *clip.borrow_mut() = Some((e.path, true));
                 }
-                None => status.set_text("Pehle koi file select karo"),
+                None => status.set_text("Select a file first"),
             }
         })
     };
@@ -473,7 +473,7 @@ fn build_ui(app: &gtk::Application) {
             let (src, is_cut) = match clip.borrow().clone() {
                 Some(v) => v,
                 None => {
-                    status.set_text("Clipboard khali hai (Ctrl+C / Ctrl+X)");
+                    status.set_text("Clipboard is empty (Ctrl+C / Ctrl+X)");
                     return;
                 }
             };
@@ -508,7 +508,7 @@ fn build_ui(app: &gtk::Application) {
             let clip2 = clip.clone();
             glib::timeout_add_local(Duration::from_millis(100), move || match rx.try_recv() {
                 Ok(Ok(())) => {
-                    status2.set_text(&format!("Paste ho gaya: {}", dst3.to_string_lossy()));
+                    status2.set_text(&format!("Pasted: {}", dst3.to_string_lossy()));
                     if is_cut {
                         *clip2.borrow_mut() = None;
                     }
@@ -516,7 +516,7 @@ fn build_ui(app: &gtk::Application) {
                     glib::ControlFlow::Break
                 }
                 Ok(Err(e)) => {
-                    status2.set_text(&format!("Paste fail: {}", e));
+                    status2.set_text(&format!("Paste failed: {}", e));
                     glib::ControlFlow::Break
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,

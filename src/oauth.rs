@@ -300,8 +300,9 @@ pub fn login(p: &Provider) -> Result<String, String> {
         form.push(("client_secret", client_secret));
     }
 
+    let pairs: Vec<(&str, &str)> = form.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let resp = ureq::post(p.token_url)
-        .send_form(&form)
+        .send_form(&pairs)
         .map_err(|e| format!("token exchange fail: {}", e))?;
     let v: Value = resp
         .into_json()

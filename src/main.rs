@@ -36,7 +36,7 @@ fn main() -> glib::ExitCode {
     let app = gtk::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| {
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(CSS);
+        provider.load_from_data(CSS);
         if let Some(display) = gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
                 &display,
@@ -252,7 +252,7 @@ fn build_ui(app: &gtk::Application) {
                 panes: vec![p.clone()],
             });
             let n = notebook.n_pages();
-            notebook.set_current_page(n - 1);
+            notebook.set_current_page((n as i32) - 1);
             *active.borrow_mut() = Some(p);
         })
     };
@@ -264,7 +264,7 @@ fn build_ui(app: &gtk::Application) {
         let status = status.clone();
         let active = active.clone();
         Rc::new(move || {
-            let idx = notebook.current_page() as usize;
+            let idx = notebook.current_page().unwrap_or(0) as usize;
             let start = active
                 .borrow()
                 .as_ref()

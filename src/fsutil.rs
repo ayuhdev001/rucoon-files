@@ -1,5 +1,6 @@
 //! Filesystem helpers: listing, sizes, search, tags, file operations.
 use gtk::gio;
+use gtk::gio::prelude::*;
 use gtk::glib;
 use std::collections::HashMap;
 use std::fs;

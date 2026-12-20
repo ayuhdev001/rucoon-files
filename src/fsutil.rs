@@ -55,13 +55,62 @@ pub fn places() -> Vec<(String, &'static str, PathBuf)> {
         let b = PathBuf::from(base);
         if let Ok(rd) = fs::read_dir(&b) {
             for e in rd.flatten() {
-                if e.path().is_dir() {
+                let p = e.path();
+                if !p.is_dir() {
+                    continue;
+                }
+                // /run/media/<user>/<drive> — ek level neeche bhi dekho
+                let mut nested = Vec::new();
+                if let Ok(inner) = fs::read_dir(&p) {
+                    for ie in inner.flatten() {
+                        if ie.path().is_dir() {
+                            nested.push(ie.path());
+                        }
+                    }
+                }
+                if nested.is_empty() {
                     v.push((
                         e.file_name().to_string_lossy().to_string(),
                         "drive-removable-media-symbolic",
-                        e.path(),
+                        p,
                     ));
+                } else {
+                    for n in nested {
+                        v.push((
+                            n.file_name().to_string_lossy().to_string(),
+                            "drive-removable-media-symbolic",
+                            n,
+                        ));
+                    }
                 }
+            }
+        }
+    }
+    // Phones (MTP), cameras aur network shares GVfs ke through aate hain
+    if let Some(rt) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) {
+        if let Ok(rd) = fs::read_dir(rt.join("gvfs")) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if !p.is_dir() {
+                    continue;
+                }
+                let raw = e.file_name().to_string_lossy().to_string();
+                let is_phone = raw.starts_with("mtp") || raw.starts_with("gphoto2");
+                let label = raw
+                    .split(":host=")
+                    .next()
+                    .unwrap_or(&raw)
+                    .replace("mtp", "Phone")
+                    .replace("gphoto2", "Camera")
+                    .replace("smb-share", "SMB")
+                    .replace("sftp", "SFTP")
+                    .replace("google-drive", "Google Drive")
+                    .replace("dav", "WebDAV");
+                v.push((
+                    label,
+                    if is_phone { "phone-symbolic" } else { "network-workgroup-symbolic" },
+                    p,
+                ));
             }
         }
     }

@@ -252,7 +252,9 @@ fn build_ui(app: &gtk::Application) {
                 panes: vec![p.clone()],
             });
             let n = notebook.n_pages();
-            notebook.set_current_page((n as i32) - 1);
+            if n > 0 {
+                notebook.set_current_page(Some(n - 1));
+            }
             *active.borrow_mut() = Some(p);
         })
     };

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <title>RustyFM — fast file manager</title>
 <style>
   :root{
@@ -466,6 +467,52 @@ const ICONS = {
     <circle cx="16.4" cy="16.6" r="2.6" fill="#1e3a8a"/><circle cx="16.4" cy="16.6" r="1" fill="#fff"/>`,
 };
 
+/* ---------- icon set v2 ---------- */
+const _gid = c => "g" + String(c).replace(/[^a-z0-9]/gi, "");
+const _grad = c => `<defs><linearGradient id="${_gid(c)}" x1="0" y1="0" x2="0.15" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".72"/></linearGradient></defs>`;
+const FOLDER2 = (c, inner) => `${_grad(c)}
+  <path d="M2.6 8.9A2.2 2.2 0 0 1 4.8 6.7h3.4l2 2.2h8.9a2.2 2.2 0 0 1 2.2 2.2v5.5a2.2 2.2 0 0 1-2.2 2.2H4.8a2.2 2.2 0 0 1-2.2-2.2z" fill="${c}" opacity=".42"/>
+  <path d="M2.6 11.6A2.2 2.2 0 0 1 4.8 9.4h14.4a2.2 2.2 0 0 1 2.2 2.2v5.2a2.2 2.2 0 0 1-2.2 2.2H4.8a2.2 2.2 0 0 1-2.2-2.2z" fill="url(#${_gid(c)})"/>
+  <path d="M4.8 9.4h14.4a2.2 2.2 0 0 1 2.2 2.2v.4H2.6v-.4a2.2 2.2 0 0 1 2.2-2.2z" fill="#fff" fill-opacity=".26"/>
+  ${inner || ""}`;
+const PAGE2 = (c, inner) => `${_grad(c)}
+  <path d="M6.7 3.2h5.9l4.7 4.7v11.4a1.5 1.5 0 0 1-1.5 1.5H6.7a1.5 1.5 0 0 1-1.5-1.5V4.7a1.5 1.5 0 0 1 1.5-1.5z" fill="url(#${_gid(c)})"/>
+  <path d="M12.6 3.2l4.7 4.7h-3.3a1.4 1.4 0 0 1-1.4-1.4z" fill="#fff" fill-opacity=".4"/>
+  ${inner || ""}`;
+const GLYPH = inner => `<g fill="none" stroke="#fff" stroke-opacity=".96" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`;
+
+Object.assign(ICONS, {
+  folder: c => FOLDER2(c),
+  folderSmall: c => `${_grad(c)}
+    <path d="M2.5 9.2A1.9 1.9 0 0 1 4.4 7.3h3.4l1.9 2.1h9a1.9 1.9 0 0 1 1.9 1.9v6.1a1.9 1.9 0 0 1-1.9 1.9H4.4a1.9 1.9 0 0 1-1.9-1.9z" fill="url(#${_gid(c)})"/>
+    <path d="M2.6 11.6h18.8" stroke="#fff" stroke-opacity=".5" stroke-width="1.3"/>`,
+  folderDocs: c => FOLDER2(c, GLYPH('<path d="M8.6 13.6h6.8M8.6 16.2h4.6"/>')),
+  folderDownload: c => FOLDER2(c, GLYPH('<path d="M12 12.4v4.3M9.9 14.6l2.1 2.1 2.1-2.1"/>')),
+  folderPictures: c => FOLDER2(c, `<circle cx="9.5" cy="13.8" r="1.1" fill="#fff" fill-opacity=".95"/>` + GLYPH('<path d="M7.7 18.1l2.5-2.6 1.7 1.8 1.6-1.4 2.1 2.2"/>')),
+  folderMusic: c => FOLDER2(c, GLYPH('<path d="M11.4 17.8v-4.5l3.4-1v4.5"/>') + `<circle cx="10.3" cy="18.1" r="1.05" fill="#fff" fill-opacity=".95"/><circle cx="13.7" cy="17.1" r="1.05" fill="#fff" fill-opacity=".95"/>`),
+  folderVideos: c => FOLDER2(c, `<path d="M10.5 13l4.1 2.4-4.1 2.4z" fill="#fff" fill-opacity=".95"/>`),
+  folderProjects: c => FOLDER2(c, `<rect x="8" y="12.4" width="3.2" height="3.2" rx="1" fill="#fff" fill-opacity=".95"/><rect x="12.5" y="12.4" width="3.2" height="3.2" rx="1" fill="#fff" fill-opacity=".95"/><rect x="8" y="16.5" width="3.2" height="2.2" rx="1" fill="#fff" fill-opacity=".6"/><rect x="12.5" y="16.5" width="3.2" height="2.2" rx="1" fill="#fff" fill-opacity=".6"/>`),
+  folderCloud: c => FOLDER2(c, `<path d="M9.3 17h5.1a2 2 0 0 0 .3-3.9 2.8 2.8 0 0 0-5.4-.6 2.2 2.2 0 0 0 0 4.5z" fill="#fff" fill-opacity=".93"/>`),
+  text: c => PAGE2(c, GLYPH('<path d="M8.6 11.8h6.6M8.6 14.2h6.6M8.6 16.6h4"/>')),
+  code: c => PAGE2(c, GLYPH('<path d="M10 11.8 8.3 14l1.7 2.2M13.6 11.8 15.3 14l-1.7 2.2"/>')),
+  image: c => PAGE2(c, `<circle cx="9.7" cy="12" r="1.1" fill="#fff" fill-opacity=".95"/>` + GLYPH('<path d="M7.7 17.4l2.6-2.7 1.8 1.8 1.6-1.4 2.1 2.3"/>')),
+  archive: c => PAGE2(c, GLYPH('<path d="M10.9 8.8h2.2M10.9 11h2.2M10.9 13.2h2.2"/>')),
+  pdf: c => PAGE2(c, `<text x="7.9" y="17.3" font-size="4.5" font-family="system-ui,sans-serif" font-weight="700" fill="#fff" fill-opacity=".97">PDF</text>`),
+  video: c => PAGE2(c, `<path d="M10.4 11.3l4.2 2.5-4.2 2.5z" fill="#fff" fill-opacity=".95"/>`),
+  audio: c => PAGE2(c, GLYPH('<path d="M11 16.7v-5.1l3.3-1v5.1"/>') + `<circle cx="10.1" cy="17" r="1.05" fill="#fff" fill-opacity=".95"/><circle cx="13.4" cy="16" r="1.05" fill="#fff" fill-opacity=".95"/>`),
+  home: c => `<path d="M3.6 10.8 12 3.9l8.4 6.9" ${S(c, 1.9)}/><path d="M5.9 10.2v9.6h12.2v-9.6" ${S(c, 1.9)}/><path d="M9.9 19.8v-4.6h4.2v4.6" ${S(c, 1.6)}/>`,
+  docs: c => `<rect x="5" y="3.4" width="11.4" height="17.2" rx="2.2" ${S(c, 1.9)}/><path d="M8.4 9h5.6M8.4 12.4h5.6M8.4 15.8h3.4" ${S(c, 1.6)}/>`,
+  download: c => `<path d="M12 3.8v9.8" ${S(c, 1.9)}/><path d="M7.6 9.8 12 14.4l4.4-4.6" ${S(c, 1.9)}/><path d="M4.4 17v2.6h15.2V17" ${S(c, 1.9)}/>`,
+  pictures: c => `<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.6" ${S(c, 1.9)}/><circle cx="8.6" cy="9.4" r="1.6" fill="${c}"/><path d="M4.2 17.6l4.8-4.6 3.2 3.1 2.6-2.3 4.8 4.3" ${S(c, 1.7)}/>`,
+  music: c => `<path d="M9.2 17.4V7.4l8.2-1.8v9.6" ${S(c, 1.9)}/><circle cx="7.2" cy="17.8" r="2.2" ${S(c, 1.7)}/><circle cx="15.4" cy="15.8" r="2.2" ${S(c, 1.7)}/>`,
+  videos: c => `<rect x="3.2" y="5.2" width="12.6" height="13.4" rx="2.6" ${S(c, 1.9)}/><path d="M15.8 10.2l4.8-2.6v8.8l-4.8-2.6z" ${S(c, 1.7)}/>`,
+  grid: c => `<rect x="3.8" y="3.8" width="6.6" height="6.6" rx="2" ${S(c, 1.8)}/><rect x="13.6" y="3.8" width="6.6" height="6.6" rx="2" ${S(c, 1.8)}/><rect x="3.8" y="13.6" width="6.6" height="6.6" rx="2" ${S(c, 1.8)}/><rect x="13.6" y="13.6" width="6.6" height="6.6" rx="2" ${S(c, 1.8)}/>`,
+  cloud: c => `<path d="M7.2 18.6h9.9a3.7 3.7 0 0 0 .6-7.3 5.3 5.3 0 0 0-10.2-1.2 4.1 4.1 0 0 0-.3 8.5z" ${S(c, 1.9)}/>`,
+  trash: c => `<path d="M4.6 6.8h14.8M9.2 6.8V4.6h5.6v2.2" ${S(c, 1.9)}/><path d="M6.5 6.8l.8 12.3a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12.3" ${S(c, 1.9)}/><path d="M10.3 10.4v6.6M13.7 10.4v6.6" ${S(c, 1.6)}/>`,
+  tag: c => `<path d="M11.4 3.4h6.4a1.8 1.8 0 0 1 1.8 1.8v6.4a2 2 0 0 1-.6 1.4l-6.9 6.9a1.8 1.8 0 0 1-2.6 0L3.7 14a1.8 1.8 0 0 1 0-2.6l6.4-6.4a2 2 0 0 1 1.3-.6z" ${S(c, 1.9)}/><circle cx="15.6" cy="7.4" r="1.5" fill="${c}"/>`,
+  star: c => `<path d="M12 3.6l2.6 5.2 5.7.8-4.1 4 1 5.7-5.2-2.7-5.2 2.7 1-5.7-4.1-4 5.7-.8z" ${S(c, 1.8)}/>`,
+});
+
 const KIND_COLOR = { folder:"#4a9bff", image:"#3ecf8e", text:"#8e8e93", code:"#b06bd8", archive:"#e5a50a", pdf:"#ff5a52", video:"#ff8a3d", audio:"#c061cb" };
 const KIND_NAME  = { folder:"Folder", image:"Image", text:"Text", code:"Source code", archive:"Archive", pdf:"PDF", video:"Video", audio:"Audio" };
 const PLACE_ICON = { Home:"home", Documents:"docs", Downloads:"download", Pictures:"pictures", Music:"music", Videos:"videos", Projects:"grid", Root:"drive", Trash:"trash" };
@@ -608,7 +655,27 @@ const other = () => state.panes[state.active === 0 ? 1 : 0];
 
 /* ================= helpers ================= */
 const kindOf = e => e.dir ? "folder" : (e.kind || "text");
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const escAttr = s => esc(s).replace(/`/g, "&#96;");
+/* naam se khatarnak characters nikaal do (HTML/quote/control chars) */
+const cleanName = n => String(n || "")
+  .replace(/[\u0000-\u001f\u007f]/g, "")
+  .replace(/[<>:"/\\|?*`]/g, "")
+  .trim()
+  .slice(0, 120);
+/* path se ../ traversal aur control chars hatao */
+function sanitizePath(input) {
+  let s = String(input || "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!s) return HOME;
+  if (s.indexOf("://") >= 0) return HOME;
+  const parts = [];
+  s.split("/").forEach(seg => {
+    if (seg === "" || seg === ".") return;
+    if (seg === "..") parts.pop();
+    else parts.push(seg);
+  });
+  return "/" + parts.join("/");
+}
 const baseName = p => p === "/" ? "Root" : (p === HOME ? "Home" : (p.slice(p.lastIndexOf("/") + 1) || p));
 const parentOf = p => {
   const inArchive = /\.(zip|deb|iso)\//.test(p);
@@ -691,6 +758,7 @@ function toast(msg, opts) {
 
 /* ================= navigation ================= */
 function navTo(path, push) {
+  path = sanitizePath(path);
   const p = cur();
   p.path = path;
   if (state.tabs[state.tab]) state.tabs[state.tab].label = baseName(path);
@@ -814,7 +882,7 @@ function renderCrumbs() {
   const chips = ["all","image","doc","code","media","archive"].map(t =>
     `<button class="tchip${state.filterType === t ? " on" : ""}" data-t="${t}">${t === "all" ? "All" : t}</button>`).join("");
   document.getElementById("crumbs").innerHTML =
-    segs.map((s, i) => `<button class="crumb${i === segs.length - 1 ? " last" : ""}" data-p="${s.path}">${esc(s.label)}</button>` +
+    segs.map((s, i) => `<button class="crumb${i === segs.length - 1 ? " last" : ""}" data-p="${escAttr(s.path)}">${esc(s.label)}</button>` +
       (i < segs.length - 1 ? '<span class="csep">›</span>' : "")).join("") +
     `<span class="chips">${chips}</span>`;
   document.querySelectorAll(".crumb").forEach(b => b.onclick = () => navTo(b.dataset.p));
@@ -823,18 +891,18 @@ function renderCrumbs() {
 
 function renderSidebar() {
   const curPath = cur().path;
-  const place = ([n, p]) => `<div class="pl${p === curPath ? " on" : ""}" data-p="${p}">
+  const place = ([n, p]) => `<div class="pl${p === curPath ? " on" : ""}" data-p="${escAttr(p)}">
       ${icon(PLACE_ICON[n] || "folder", 16, p === curPath ? "#fff" : "var(--accent)")}<span>${n}</span></div>`;
   const cloudRows = state.cloud.map(c => {
     const pct = Math.round(c.used / c.total * 100);
-    return `<div class="pl${curPath === "/cloud/" + c.provider ? " on" : ""}" data-p="/cloud/${c.provider}">
+    return `<div class="pl${curPath === "/cloud/" + c.provider ? " on" : ""}" data-p="${escAttr("/cloud/" + c.provider)}">
       ${icon("cloud", 16, curPath === "/cloud/" + c.provider ? "#fff" : "var(--accent)")}
       <span>${esc(c.provider)}</span>
       <span class="dot ${c.status}"></span>
       <span class="qbar" title="${fmtGB(c.used)} / ${fmtGB(c.total)}"><i style="width:${pct}%"></i></span></div>`;
   }).join("");
   const addRow = `<div class="pl add" data-add="1">${icon("plus", 16, "var(--accent)")}<span>${state.cloud.length ? "Manage accounts" : "Sign in to cloud"}</span></div>`;
-  const pinned = state.pinned.map(p => `<div class="pl${p === curPath ? " on" : ""}" data-p="${p}">
+  const pinned = state.pinned.map(p => `<div class="pl${p === curPath ? " on" : ""}" data-p="${escAttr(p)}">
       ${icon("star", 16, p === curPath ? "#fff" : "var(--accent)")}<span>${esc(baseName(p))}</span></div>`).join("");
   const tagRows = ["work","personal","design"].map(t =>
     `<div class="pl" data-tag="${t}">${icon("tag", 16, "var(--accent)")}<span>${t}</span></div>`).join("");
@@ -1250,7 +1318,7 @@ function doAction(act, entry) {
       }
       break;
     case "rename":
-      if (target) { const old = target.name; prompt_("Rename", old, v => { if (!v.trim()) return; target.name = v.trim(); clearCache(); pushUndo("rename", { entry: target, old }); render(); }); }
+      if (target) { const old = target.name; prompt_("Rename", old, v => { const clean = cleanName(v); if (!clean || clean === old) return; target.name = clean; clearCache(); pushUndo("rename", { entry: target, old }); render(); }); }
       break;
     case "batchrename": {
       const list = selectionEntries().map(realEntry);
@@ -1278,15 +1346,17 @@ function doAction(act, entry) {
     case "props": openProps(target); break;
     case "palette": openPalette(); break;
     case "newfolder": prompt_("New Folder", "untitled folder", v => {
-        if (!v.trim()) return;
+        const name = cleanName(v);
+        if (!name) return;
         const arr = FS[p.path] = FS[p.path] || [];
-        const e = d(v.trim()); arr.unshift(e); clearCache();
+        const e = d(name); arr.unshift(e); clearCache();
         pushUndo("create", { path: p.path, entry: e }); render(); toast("Folder banaya");
       }); break;
     case "newfile": prompt_("New File", "untitled.txt", v => {
-        if (!v.trim()) return;
+        const name = cleanName(v);
+        if (!name) return;
         const arr = FS[p.path] = FS[p.path] || [];
-        const e = f(v.trim(), 0, "text"); arr.unshift(e); clearCache();
+        const e = f(name, 0, "text"); arr.unshift(e); clearCache();
         pushUndo("create", { path: p.path, entry: e }); render();
       }); break;
     case "selectall": p.sel = new Set(viewEntries(p.path).map((_, i) => i)); p.primary = 0; render(); break;

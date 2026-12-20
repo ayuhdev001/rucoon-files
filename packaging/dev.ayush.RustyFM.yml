@@ -1,0 +1,24 @@
+app-id: dev.ayush.RustyFM
+runtime: org.gnome.Platform
+runtime-version: '46'
+sdk: org.gnome.Sdk
+command: rustyfm
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+  - --share=network
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: rustyfm
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --offline
+      - install -Dm755 target/release/rustyfm /app/bin/rustyfm
+      - install -Dm644 packaging/rustyfm.desktop /app/share/applications/dev.ayush.RustyFM.desktop
+      - install -Dm644 packaging/rustyfm.svg /app/share/icons/hicolor/scalable/apps/dev.ayush.RustyFM.svg
+    sources:
+      - type: dir
+        path: ..

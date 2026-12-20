@@ -4,6 +4,23 @@ A fast GTK4 file manager written in Rust. Every disk operation — listing, size
 timestamps, search, copy, move — runs on a worker thread, so a slow network share
 or a folder with 100k files never freezes the window.
 
+**Browser preview:** <https://ayuhdev001.github.io/rucoon-files/> (same UI mock,
+GitHub Pages se serve hota hai)
+
+## Install (har distro)
+
+| Distro | Kaise |
+| --- | --- |
+| Debian / Ubuntu / Mint / Pop | `bash build-deb.sh` → `sudo apt install ./rustyfm_0.1.0_amd64.deb` |
+| Fedora / RHEL / openSUSE | `rpmbuild -bb packaging/rustyfm.spec` → `sudo dnf install rustyfm-0.1.0-1.*.rpm` |
+| Arch / Manjaro / Endeavour | `cd packaging && makepkg -si` (PKGBUILD) |
+| Koi bhi distro (no install) | `bash packaging/appimage.sh` → `.AppImage` chalao |
+| Flatpak | `flatpak-builder --user --install build packaging/dev.ayush.RustyFM.yml` |
+| Source | `cargo build --release` |
+
+Sab packages GitHub Actions se bhi bante hain (`.github/workflows/build.yml`):
+har push pe deb, rpm, arch package aur AppImage artifacts mil jaate hain.
+
 ## Features (v0.1)
 
 - Tabs (Ctrl+T) and dual pane (F3)

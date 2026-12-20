@@ -392,10 +392,11 @@
 
 /* ================= icons ================= */
 const S = (c, w) => `fill="none" stroke="${c}" stroke-width="${w || 1.7}" stroke-linecap="round" stroke-linejoin="round"`;
-const FOLDER = c => `
-  <path d="M2.6 8.4A2 2 0 0 1 4.6 6.4h3.3l1.9 2.1h8.9a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2z" fill="${c}" opacity=".5"/>
-  <path d="M2.6 11.2A2 2 0 0 1 4.6 9.2h14.8a2 2 0 0 1 2 2v5.4a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2z" fill="${c}"/>
-  <path d="M4.4 11.4h15.2" stroke="#fff" stroke-opacity=".32" stroke-width="1"/>`;
+const FOLDER = (c, inner) => `
+  <path d="M2.4 8.6A2 2 0 0 1 4.4 6.6h3.5l2 2.2h8.7a2 2 0 0 1 2 2v6.4a2 2 0 0 1-2 2H4.4a2 2 0 0 1-2-2z" fill="${c}" opacity=".62"/>
+  <path d="M2.4 11.5A2 2 0 0 1 4.4 9.5h15.2a2 2 0 0 1 2 2v5.3a2 2 0 0 1-2 2H4.4a2 2 0 0 1-2-2z" fill="${c}"/>
+  <path d="M2.4 11.7h19.2" stroke="#fff" stroke-opacity=".34" stroke-width=".95"/>
+  ${inner || ""}`;
 const PAGE = c => `
   <path d="M6.4 3.2h6.3l4.7 4.7v11.6a1.1 1.1 0 0 1-1.1 1.1H6.4a1.1 1.1 0 0 1-1.1-1.1V4.3a1.1 1.1 0 0 1 1.1-1.1z" fill="${c}"/>
   <path d="M12.7 3.2v4.7h4.7" fill="#fff" fill-opacity=".28"/>
@@ -403,6 +404,14 @@ const PAGE = c => `
 
 const ICONS = {
   folder: c => FOLDER(c),
+  folderDocs: c => FOLDER(c, `<path d="M8.4 13.4h7M8.4 16h5" stroke="#fff" stroke-opacity=".97" stroke-width="1.15" stroke-linecap="round"/>`),
+  folderDownload: c => FOLDER(c, `<path d="M12 12.4v4.4M9.9 14.7l2.1 2.2 2.1-2.2" stroke="#fff" stroke-opacity=".97" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`),
+  folderPictures: c => FOLDER(c, `<circle cx="9.4" cy="13.8" r="1.05" fill="#fff" fill-opacity=".92"/><path d="M7.6 18.1l2.5-2.6 1.7 1.8 1.6-1.4 2.1 2.2" stroke="#fff" stroke-opacity=".97" stroke-width="1.1" fill="none" stroke-linejoin="round"/>`),
+  folderMusic: c => FOLDER(c, `<path d="M11.4 17.8v-4.5l3.4-1v4.5" stroke="#fff" stroke-opacity=".97" stroke-width="1.15" fill="none"/><circle cx="10.3" cy="18.1" r="1.05" fill="#fff" fill-opacity=".92"/><circle cx="13.7" cy="17.1" r="1.05" fill="#fff" fill-opacity=".92"/>`),
+  folderVideos: c => FOLDER(c, `<path d="M10.6 13.1l4 2.3-4 2.3z" fill="#fff" fill-opacity=".92"/>`),
+  folderProjects: c => FOLDER(c, `<rect x="8" y="12.5" width="3.1" height="3.1" rx=".9" fill="#fff" fill-opacity=".9"/><rect x="12.5" y="12.5" width="3.1" height="3.1" rx=".9" fill="#fff" fill-opacity=".9"/><rect x="8" y="16.5" width="3.1" height="2.2" rx=".9" fill="#fff" fill-opacity=".65"/><rect x="12.5" y="16.5" width="3.1" height="2.2" rx=".9" fill="#fff" fill-opacity=".65"/>`),
+  folderCloud: c => FOLDER(c, `<path d="M9.4 16.9h5a1.9 1.9 0 0 0 .3-3.8 2.7 2.7 0 0 0-5.2-.6 2.1 2.1 0 0 0-.1 4.4z" fill="#fff" fill-opacity=".9"/>`),
+  folderSmall: c => `<path d="M2.5 9.3A1.9 1.9 0 0 1 4.4 7.4h3.3l1.9 2.1h9a1.9 1.9 0 0 1 1.9 1.9v6.1a1.9 1.9 0 0 1-1.9 1.9H4.4a1.9 1.9 0 0 1-1.9-1.9z" fill="${c}"/><path d="M2.6 11.6h18.8" stroke="#fff" stroke-opacity=".55" stroke-width="1.4"/><path d="M2.5 9.3A1.9 1.9 0 0 1 4.4 7.4h3.3l1.9 2.1h9a1.9 1.9 0 0 1 1.9 1.9v.4H2.5z" fill="#fff" fill-opacity=".22"/>`,
   home: c => `<path d="M3.4 11.2 12 3.6l8.6 7.6" ${S(c)}/><path d="M5.8 10.4v9.6h12.4v-9.6" ${S(c)}/><path d="M9.8 20v-4.6h4.4V20" ${S(c, 1.4)}/>`,
   docs: c => `<path d="M6.6 3.4h6.2l4.6 4.6v11.4a1 1 0 0 1-1 1H6.6a1 1 0 0 1-1-1V4.4a1 1 0 0 1 1-1z" ${S(c)}/><path d="M9 9.8h5.6M9 12.6h5.6M9 15.4h3.4" ${S(c, 1.4)}/>`,
   download: c => `<path d="M12 3.8v9.6" ${S(c)}/><path d="M7.8 10 12 14.4 16.2 10" ${S(c)}/><path d="M4.4 17.2v2.2h15.2v-2.2" ${S(c)}/>`,
@@ -447,7 +456,7 @@ const ICONS = {
   archive: c => PAGE(c) + `<path d="M10.8 8.6h2.2M10.8 10.8h2.2M10.8 13h2.2" stroke="#fff" stroke-opacity=".9" stroke-width="1.15" stroke-linecap="round"/>`,
   pdf: c => PAGE(c) + `<text x="7.8" y="17.2" font-size="4.4" font-family="system-ui,sans-serif" font-weight="700" fill="#fff" fill-opacity=".95">PDF</text>`,
   video: c => PAGE(c) + `<path d="M10.4 11.4l4 2.4-4 2.4z" fill="#fff" fill-opacity=".92"/>`,
-  audio: c => PAGE(c) + `<path d="M11 16.6v-5l3.2-.9v5" stroke="#fff" stroke-opacity=".92" stroke-width="1.15" fill="none"/><circle cx="10.1" cy="16.9" r="1" fill="#fff" fill-opacity=".92"/><circle cx="13.3" cy="16" r="1" fill="#fff" fill-opacity=".92"/>`,
+  audio: c => PAGE(c) + `<path d="M11 16.6v-5l3.2-.9v5" stroke="#fff" stroke-opacity=".97" stroke-width="1.15" fill="none"/><circle cx="10.1" cy="16.9" r="1" fill="#fff" fill-opacity=".92"/><circle cx="13.3" cy="16" r="1" fill="#fff" fill-opacity=".92"/>`,
   app: () => `<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#3b82f6"/>
     <path d="M6 9.2A1.6 1.6 0 0 1 7.6 7.6h2.7l1.5 1.7h4.6a1.6 1.6 0 0 1 1.6 1.6v4.9a1.6 1.6 0 0 1-1.6 1.6H7.6A1.6 1.6 0 0 1 6 15.8z" fill="#fff" fill-opacity=".95"/>
     <circle cx="16.4" cy="16.6" r="2.6" fill="#1e3a8a"/><circle cx="16.4" cy="16.6" r="1" fill="#fff"/>`,
@@ -461,6 +470,22 @@ const icon = (name, size, color) => {
   return `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" style="color:${color || "currentColor"}">${fn(color || "currentColor")}</svg>`;
 };
 const fileIcon = (kind, size) => icon(kind === "folder" ? "folder" : kind, size, KIND_COLOR[kind] || "#8e8e93");
+const FOLDER_VARIANT = [
+  [/^(documents?|docs)$/i, "folderDocs"],
+  [/^(downloads?|inbox)$/i, "folderDownload"],
+  [/^(pictures?|photos?|images?|wallpapers?)$/i, "folderPictures"],
+  [/^(music|audio|songs)$/i, "folderMusic"],
+  [/^(videos?|movies)$/i, "folderVideos"],
+  [/^(projects?|code|src|repos?)$/i, "folderProjects"],
+  [/^(cloud|onedrive|dropbox|google ?drive)/i, "folderCloud"],
+];
+const folderIconFor = (name, size) => {
+  for (const [re, key] of FOLDER_VARIANT) if (re.test(name || "")) return icon(key, size, KIND_COLOR.folder);
+  return icon("folder", size, KIND_COLOR.folder);
+};
+const entryIcon = (e, size) => e && e.dir
+  ? (size <= 20 ? icon("folderSmall", size, KIND_COLOR.folder) : folderIconFor(e.name, size))
+  : fileIcon(kindOf(e), size);
 
 /* ================= data ================= */
 const HOME = "/home/ayush";
@@ -645,6 +670,7 @@ function toast(msg, opts) {
 function navTo(path, push) {
   const p = cur();
   p.path = path;
+  if (state.tabs[state.tab]) state.tabs[state.tab].label = baseName(path);
   if (p.view === "columns") p.cols = [{ path, sel: -1 }];
   p.mode = "browse"; p.results = []; p.sel = new Set(); p.primary = -1;
   if (push !== false) { p.hist = p.hist.slice(0, p.hi + 1); p.hist.push(path); p.hi = p.hist.length - 1; }
@@ -798,34 +824,44 @@ function renderSidebar() {
   });
 }
 
+function switchTab(idx) {
+  if (idx === state.tab) return;
+  state.tabsState[state.tab] = state.panes;
+  state.tab = idx;
+  state.panes = state.tabsState[idx] || (state.tabsState[idx] = [mkPane(HOME)]);
+  state.active = 0;
+  render();
+}
+function addTab() {
+  state.tabsState[state.tab] = state.panes;
+  const p = cur();
+  state.tabs.push({ label: baseName(p.path) });
+  state.tab = state.tabs.length - 1;
+  state.panes = [mkPane(p.path, p.view)];
+  state.tabsState[state.tab] = state.panes;
+  state.active = 0;
+  render();
+}
+function closeTab(idx) {
+  if (state.tabs.length === 1) return;
+  state.tabs.splice(idx, 1);
+  state.tabsState.splice(idx, 1);
+  if (state.tab >= state.tabs.length) state.tab = state.tabs.length - 1;
+  else if (idx < state.tab) state.tab--;
+  state.panes = state.tabsState[state.tab];
+  state.active = 0;
+  render();
+}
+
 function renderTabs() {
   document.getElementById("tabstrip").innerHTML = state.tabs.map((t, i) =>
     `<div class="tab${i === state.tab ? " on" : ""}" data-tab="${i}">${esc(t.label)}<span class="x" data-x="${i}">×</span></div>`
   ).join("") + `<button class="tabadd" id="tabadd" title="New tab (Ctrl+T)">+</button>`;
   document.querySelectorAll("[data-tab]").forEach(el => el.onclick = ev => {
-    if (ev.target.dataset.x !== undefined) {
-      if (state.tabs.length > 1) {
-        const idx = Number(ev.target.dataset.x);
-        state.tabs.splice(idx, 1); state.tabsState.splice(idx, 1);
-        state.tab = 0; state.panes = state.tabsState[0]; state.active = 0;
-      }
-    } else {
-      state.tab = Number(el.dataset.tab);
-      state.tabsState[state.tab] = state.panes;
-      state.panes = state.tabsState[state.tab];
-      state.active = 0;
-    }
-    render();
+    if (ev.target.dataset.x !== undefined) closeTab(Number(ev.target.dataset.x));
+    else switchTab(Number(el.dataset.tab));
   });
-  document.getElementById("tabadd").onclick = () => {
-    state.tabsState[state.tab] = state.panes;
-    state.tabs.push({ label: baseName(cur().path) });
-    state.tab = state.tabs.length - 1;
-    state.panes = [mkPane(cur().path, cur().view)];
-    state.tabsState[state.tab] = state.panes;
-    state.active = 0;
-    render();
-  };
+  document.getElementById("tabadd").onclick = addTab;
 }
 
 function renderPanes() {
@@ -870,7 +906,7 @@ function renderColumns(root, p, idx) {
     colEl.className = "col";
     colEl.innerHTML = `<div class="chead">${esc(baseName(col.path))}</div><div class="cbody">` +
       shown.map((e, i) => `<div class="crow${col.sel === i ? " sel" : ""}" data-col="${ci}" data-i="${i}">
-        ${fileIcon(kindOf(e), 16)}<span class="cnm">${esc(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") +
+        ${entryIcon(e, 18)}<span class="cnm">${esc(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") +
       (items.length > COL_CAP ? `<div class="cnote">+${items.length - COL_CAP} aur · list view kholo</div>` : "") +
       "</div>";
     colEl.querySelectorAll(".crow").forEach(row => {
@@ -973,7 +1009,7 @@ function paintList(idx) {
       ? `<span class="kd">${esc(parentOf(e.path || ""))}</span>`
       : `<span class="kd">${KIND_NAME[kindOf(e)] || "File"}</span>`;
     html += `<div class="lrow${sel}" data-i="${row.i}" style="top:${top}px">
-      ${fileIcon(kindOf(e), 16)}<span class="nm">${esc(e.name)}</span>${where}
+      ${entryIcon(e, 18)}<span class="nm">${esc(e.name)}</span>${where}
       <span class="sz">${e.dir ? "—" : fmtSize(e.size)}</span><span class="dt">${e.mtime || ""}</span></div>`;
   }
   spacer.innerHTML = html;
@@ -986,7 +1022,7 @@ function renderIcons(root, p, idx) {
   const grid = document.createElement("div");
   grid.className = "grid";
   grid.innerHTML = shown.map((e, i) =>
-    `<div class="cell${p.sel.has(i) ? " sel" : ""}" data-i="${i}">${fileIcon(kindOf(e), 44)}<div class="lbl">${esc(e.name)}</div></div>`
+    `<div class="cell${p.sel.has(i) ? " sel" : ""}" data-i="${i}">${entryIcon(e, 44)}<div class="lbl">${esc(e.name)}</div></div>`
   ).join("");
   grid.querySelectorAll(".cell").forEach(el => {
     el.onclick = () => { state.active = idx; p.sel = new Set([Number(el.dataset.i)]); p.primary = Number(el.dataset.i); render(); };
@@ -1008,7 +1044,7 @@ function renderInfo() {
   else if (k === "image") body = `<div class="thumb">${fmtSize(e.size)}</div>`;
   else if (k === "text" || k === "code") body = `<pre class="peek">${esc(e.body || "")}</pre>`;
   const chips = (e.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("");
-  el.innerHTML = fileIcon(k, 66) +
+  el.innerHTML = entryIcon(e, 66) +
     `<div class="nm">${esc(e.name)}</div><div class="kind">${KIND_NAME[k] || "File"}</div>` + body +
     `<div class="kv"><div><b>Size</b><span>${e.dir ? "—" : fmtSize(e.size)}</span></div>
       <div><b>Modified</b><span>${e.mtime || "—"}</span></div>
@@ -1269,7 +1305,7 @@ function quickLook(e) {
   else if (k === "text" || k === "code") body = `<pre>${esc(e.body || "")}</pre>`;
   else if (e.dir) body = `<div class="kv"><div><b>Folder</b><span>${entriesOf(join(cur().path, e.name)).length} items</span></div></div>`;
   else body = `<div class="kv"><div><b>Size</b><span>${fmtSize(e.size)}</span></div><div><b>Modified</b><span>${e.mtime}</span></div></div>`;
-  document.getElementById("qlbox").innerHTML = `<div class="qhead">${fileIcon(k, 28)}<span>${esc(e.name)}</span></div>${body}`;
+  document.getElementById("qlbox").innerHTML = `<div class="qhead">${entryIcon(e, 28)}<span>${esc(e.name)}</span></div>${body}`;
   document.getElementById("ql").classList.add("show");
 }
 function openProps(e) {

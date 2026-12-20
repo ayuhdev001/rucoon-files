@@ -17,6 +17,7 @@ GitHub Pages se serve hota hai)
 | Koi bhi distro (no install) | `bash packaging/appimage.sh` → `.AppImage` chalao |
 | Flatpak | `flatpak-builder --user --install build packaging/dev.ayush.RustyFM.yml` |
 | Source | `cargo build --release` |
+| Windows 10 / 11 | MSYS2 se build — [`docs/WINDOWS.md`](docs/WINDOWS.md) |
 
 Sab packages GitHub Actions se bhi bante hain (`.github/workflows/build.yml`):
 har push pe deb, rpm, arch package aur AppImage artifacts mil jaate hain.

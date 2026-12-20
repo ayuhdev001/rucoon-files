@@ -1,5 +1,6 @@
 mod cloud;
 mod fsutil;
+mod oauth;
 mod pane;
 mod preview;
 

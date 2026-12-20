@@ -1,9 +1,12 @@
 //! Cloud accounts through rclone: list remotes, mount them as local folders,
 //! unmount. No token is ever read or stored by RustyFM — rclone owns
 //! `~/.config/rclone/rclone.conf`, and the mount appears as a normal folder.
+use gtk::glib;
 use gtk::prelude::*;
 use std::path::PathBuf;
 use std::process::Command;
+
+use crate::oauth;
 
 pub struct Remote {
     pub name: String,
@@ -115,6 +118,81 @@ fn open_in_file_manager(path: &std::path::Path) {
     let _ = Command::new("xdg-open").arg(path).spawn();
 }
 
+fn remote_name(i: usize) -> String {
+    match i {
+        0 => "onedrive".to_string(),
+        1 => "gdrive".to_string(),
+        _ => "dropbox".to_string(),
+    }
+}
+
+fn rclone_type(i: usize) -> &'static str {
+    match i {
+        0 => "onedrive",
+        1 => "drive",
+        _ => "dropbox",
+    }
+}
+
+/// OAuth token ko rclone config me likh deta hai, taaki Mount kaam kare.
+fn register_remote(i: usize, name: &str) -> Result<(), String> {
+    let key = oauth::PROVIDERS[i].key;
+    let token = oauth::token_for(key).ok_or_else(|| "token nahi mila".to_string())?;
+    let (cid, secret) = oauth::client_creds(key);
+    if !rclone_available() {
+        return Err(
+            "Login ho gaya (token save). Mount ke liye rclone chahiye: sudo apt install rclone"
+                .to_string(),
+        );
+    }
+    let token_json = format!("{{\"refresh_token\":\"{}\"}}", token.replace('"', ""));
+    let mut cmd = Command::new("rclone");
+    cmd.args(["config", "create", name, rclone_type(i), "token", &token_json]);
+    if !cid.is_empty() {
+        cmd.args(["client_id", &cid]);
+    }
+    if !secret.is_empty() {
+        cmd.args(["client_secret", &secret]);
+    }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+/// Pehle se mounted system accounts: GVfs (GNOME/KDE Online Accounts) aur rclone.
+pub fn system_accounts() -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    if let Some(rt) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) {
+        let gvfs = rt.join("gvfs");
+        if let Ok(rd) = std::fs::read_dir(&gvfs) {
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    let name = e
+                        .file_name()
+                        .to_string_lossy()
+                        .replace(":host=", " · ")
+                        .replace(":volume=", " · ");
+                    out.push((name, p));
+                }
+            }
+        }
+    }
+    let root = cloud_root();
+    if let Ok(rd) = std::fs::read_dir(&root) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.push((format!("rclone · {}", e.file_name().to_string_lossy()), p));
+            }
+        }
+    }
+    out
+}
+
 fn spawn_terminal(command: &str) {
     let candidates: [(&str, &[&str]); 4] = [
         ("x-terminal-emulator", &["-e", command]),
@@ -177,6 +255,46 @@ pub fn open(parent: &gtk::ApplicationWindow) {
         return;
     }
 
+    // one-click sign in (OAuth + PKCE, token sirf is machine pe)
+    let signin = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    for i in 0..oauth::PROVIDERS.len() {
+        let btn = gtk::Button::with_label(&format!("Sign in · {}", oauth::PROVIDERS[i].label));
+        let status2 = status.clone();
+        btn.connect_clicked(move |_| {
+            status2.set_text(&format!(
+                "{} — browser me login karo, phir Allow dabao…",
+                oauth::PROVIDERS[i].label
+            ));
+            let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+            std::thread::spawn(move || {
+                let res = oauth::login(&oauth::PROVIDERS[i]);
+                let _ = tx.send(res);
+            });
+            let status3 = status2.clone();
+            glib::timeout_add_local(std::time::Duration::from_millis(300), move || {
+                match rx.try_recv() {
+                    Ok(Ok(_)) => {
+                        let name = remote_name(i);
+                        match register_remote(i, &name) {
+                            Ok(()) => status3
+                                .set_text(&format!("{} connected — ab Mount dabao", name)),
+                            Err(e) => status3.set_text(&e),
+                        }
+                        glib::ControlFlow::Break
+                    }
+                    Ok(Err(e)) => {
+                        status3.set_text(&e);
+                        glib::ControlFlow::Break
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => glib::ControlFlow::Break,
+                }
+            });
+        });
+        signin.append(&btn);
+    }
+
+    vbox.append(&signin);
     vbox.append(&scroll);
     vbox.append(&row);
     vbox.append(&status);
@@ -263,6 +381,25 @@ pub fn open(parent: &gtk::ApplicationWindow) {
                 hb.append(&name);
                 hb.append(&btn_mount);
                 hb.append(&btn_open);
+                row.set_child(Some(&hb));
+                list.append(&row);
+            }
+            for (name, path) in system_accounts() {
+                let row = gtk::ListBoxRow::new();
+                let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+                hb.set_margin_top(4);
+                hb.set_margin_bottom(4);
+                hb.set_margin_start(4);
+                hb.set_margin_end(4);
+                let l = gtk::Label::new(Some(&format!("{}  ·  system", name)));
+                l.set_xalign(0.0);
+                l.set_hexpand(true);
+                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                let openb = gtk::Button::with_label("Open");
+                let p2 = path.clone();
+                openb.connect_clicked(move |_| open_in_file_manager(&p2));
+                hb.append(&l);
+                hb.append(&openb);
                 row.set_child(Some(&hb));
                 list.append(&row);
             }

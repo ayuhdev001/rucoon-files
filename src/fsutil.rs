@@ -76,11 +76,11 @@ pub fn places() -> Vec<(String, &'static str, PathBuf)> {
                     ));
                 } else {
                     for n in nested {
-                        v.push((
-                            n.file_name().to_string_lossy().to_string(),
-                            "drive-removable-media-symbolic",
-                            n,
-                        ));
+                        let label = n
+                            .file_name()
+                            .map(|x| x.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        v.push((label, "drive-removable-media-symbolic", n));
                     }
                 }
             }

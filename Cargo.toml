@@ -1,0 +1,15 @@
+[package]
+name = "rustyfm"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "RustyFM - a fast GTK4 file manager written in Rust"
+license = "MIT"
+
+[dependencies]
+gtk4 = "0.9"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1

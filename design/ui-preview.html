@@ -1,0 +1,1613 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RustyFM — fast file manager</title>
+<style>
+  :root{
+    --font:-apple-system,"SF Pro Text","Inter","Segoe UI",system-ui,sans-serif;
+    --mono:"SF Mono","JetBrains Mono",ui-monospace,monospace;
+    --accent:#0a84ff; --row-h:29px;
+  }
+  html[data-theme="light"]{
+    --win:#fff; --chrome:#f6f6f8; --chrome-line:#dcdce1;
+    --side:#f0f0f3; --side-line:#e0e0e5; --text:#1d1d1f; --text2:#6e6e76;
+    --row-hover:#ececf0; --sel:#0a84ff; --sel-text:#fff;
+    --field:#fff; --field-line:#d3d3d9; --card:#fff;
+    --shadow:0 18px 50px rgba(0,0,0,.22);
+    --chipbg:#e8f0fe; --chipline:#c7dcff; --chiptext:#1257a8;
+    --ok:#1a9c5b; --warn:#c47f00; --bad:#d8342a;
+    --wall:radial-gradient(900px 620px at 12% 6%,#b6d4ff,transparent 62%),
+          radial-gradient(820px 620px at 88% 10%,#ffd3e6,transparent 62%),
+          radial-gradient(900px 720px at 72% 94%,#c6f2dd,transparent 64%),
+          linear-gradient(160deg,#eef4ff,#f8f0ff 55%,#eefaf4);
+    --glass:rgba(255,255,255,.58); --glass2:rgba(255,255,255,.46);
+    --glass3:rgba(255,255,255,.34); --glassline:rgba(255,255,255,.65);
+  }
+  html[data-theme="dark"]{
+    --win:#1c1c1e; --chrome:#262628; --chrome-line:#333336;
+    --side:#212123; --side-line:#2e2e31; --text:#f2f2f5; --text2:#9a9aa2;
+    --row-hover:#2c2c30; --sel:#0a84ff; --sel-text:#fff;
+    --field:#1a1a1c; --field-line:#3a3a3e; --card:#242427;
+    --shadow:0 18px 50px rgba(0,0,0,.55);
+    --chipbg:#12314f; --chipline:#1d4a75; --chiptext:#9ecbff;
+    --ok:#3ddc84; --warn:#f0b429; --bad:#ff6b60;
+    --wall:radial-gradient(900px 620px at 12% 6%,#1b3358,transparent 62%),
+          radial-gradient(820px 620px at 88% 10%,#3a2145,transparent 62%),
+          radial-gradient(900px 720px at 72% 94%,#10352e,transparent 64%),
+          linear-gradient(160deg,#0d1016,#161222 55%,#0c1a18);
+    --glass:rgba(24,24,28,.6); --glass2:rgba(28,28,33,.5);
+    --glass3:rgba(26,26,31,.42); --glassline:rgba(255,255,255,.1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--wall);background-attachment:fixed;padding:14px;color:var(--text);
+    font:13px/1.4 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+  .win{display:flex;flex-direction:column;height:calc(100vh - 28px);background:var(--glass);
+    -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+    border:1px solid var(--glassline);border-radius:14px;overflow:hidden;box-shadow:0 26px 70px rgba(0,0,0,.3)}
+
+  /* toolbar */
+  .toolbar{display:flex;align-items:center;gap:10px;height:56px;padding:0 14px;background:var(--glass2);
+    -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+    border-bottom:1px solid var(--glassline)}
+  .appicon{width:26px;height:26px;margin-right:2px;flex:0 0 26px}
+  .nav{display:flex;gap:2px}
+  .ibtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;border:none;
+    border-radius:8px;background:transparent;color:var(--text);cursor:pointer;position:relative}
+  .ibtn:hover{background:var(--row-hover)}
+  .ibtn.on{background:rgba(10,132,255,.16);color:var(--accent)}
+  .ibtn:disabled{opacity:.3;cursor:default;background:transparent}
+  .ibtn .ic{width:18px;height:18px}
+  .sep{width:1px;height:20px;background:var(--side-line);margin:0 2px}
+  .title{flex:1;text-align:center;font-size:13.5px;font-weight:600;letter-spacing:-.15px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .title i{font-style:normal;color:var(--text2);font-weight:500}
+  .right{display:flex;align-items:center;gap:6px}
+  .seg{display:inline-flex;background:var(--field);border:1px solid var(--field-line);border-radius:8px;overflow:hidden;height:30px}
+  .seg button{border:none;background:transparent;color:var(--text2);width:34px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center}
+  .seg button+button{border-left:1px solid var(--field-line)}
+  .seg button.on{background:var(--sel);color:#fff}
+  .seg button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round}
+  .search{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;width:230px;background:var(--field);
+    border:1px solid var(--field-line);border-radius:9px;transition:border-color .15s,box-shadow .15s}
+  .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,132,255,.16)}
+  .search svg{width:15px;height:15px;stroke:var(--text2);fill:none;stroke-width:1.8}
+  .search input{border:none;background:transparent;outline:none;color:var(--text);font:inherit;width:100%}
+
+  /* crumbs */
+  .crumbs{display:flex;align-items:center;gap:2px;height:32px;padding:0 14px;background:var(--glass2);
+    border-bottom:1px solid var(--glassline);overflow:hidden}
+  .crumb{border:none;background:transparent;color:var(--text2);font:inherit;font-size:12px;padding:3px 7px;
+    border-radius:6px;cursor:pointer;white-space:nowrap}
+  .crumb:hover{background:var(--row-hover);color:var(--text)}
+  .crumb.last{color:var(--text);font-weight:600}
+  .csep{color:var(--text2);opacity:.5;font-size:11px}
+  .chips{display:flex;gap:5px;margin-left:auto}
+  .tchip{border:1px solid var(--field-line);background:var(--field);color:var(--text2);font:inherit;
+    font-size:11px;padding:2px 8px;border-radius:20px;cursor:pointer}
+  .tchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* tabs */
+  .tabstrip{display:flex;align-items:center;gap:6px;height:34px;padding:0 14px;background:var(--glass2);
+    border-bottom:1px solid var(--glassline)}
+  .tab{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:7px;
+    background:transparent;color:var(--text2);font-size:12px;cursor:pointer;border:1px solid transparent;max-width:190px}
+  .tab.on{background:var(--win);color:var(--text);border-color:var(--chrome-line)}
+  .tab .x{opacity:.45}.tab .x:hover{opacity:1}
+  .tabadd{width:24px;height:24px;border-radius:7px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:16px}
+  .tabadd:hover{background:var(--row-hover)}
+
+  /* body */
+  .main{display:flex;flex:1;min-height:0}
+  .sidebar{width:212px;flex:0 0 212px;padding:12px 9px;overflow:auto;background:var(--glass3);
+    -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+    border-right:1px solid var(--glassline)}
+  .sidebar h4{margin:14px 9px 5px;font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text2)}
+  .sidebar h4:first-child{margin-top:2px}
+  .pl{display:flex;align-items:center;gap:9px;height:28px;padding:0 9px;border-radius:7px;color:var(--text);cursor:pointer;font-size:13px}
+  .pl:hover{background:var(--row-hover)}
+  .pl.on{background:var(--sel);color:#fff}
+  .pl .ic{width:16px;height:16px;flex:0 0 16px}
+  .pl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .pl .badge{font-size:9.5px;color:var(--text2);letter-spacing:.04em}
+  .pl.on .badge{color:#d8e8ff}
+  .pl.add{color:var(--accent)}
+  .pl .qbar{width:38px;height:4px;border-radius:3px;background:rgba(127,127,127,.3);overflow:hidden;flex:0 0 38px}
+  .pl .qbar i{display:block;height:100%;background:var(--accent)}
+  .content{flex:1;min-width:0;display:flex;overflow:hidden;background:rgba(255,255,255,.3)}
+  html[data-theme="dark"] .content{background:rgba(18,18,22,.3)}
+  .pane{flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--glassline)}
+  .pane:last-child{border-right:none}
+  .pane.act{box-shadow:inset 0 0 0 2px rgba(10,132,255,.35)}
+  .pbar{display:flex;gap:5px;padding:5px 6px;background:rgba(127,127,127,.08);border-bottom:1px solid var(--glassline)}
+  .pbar input{flex:1;min-width:0;height:26px;border-radius:6px;border:1px solid var(--field-line);
+    background:var(--field);color:var(--text);padding:0 8px;font:12px inherit;outline:none}
+
+  /* columns */
+  .cols{display:flex;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden}
+  .col{width:240px;flex:0 0 240px;border-right:1px solid var(--glassline);display:flex;flex-direction:column;min-height:0}
+  .chead{height:27px;display:flex;align-items:center;padding:0 11px;font-size:11px;font-weight:600;color:var(--text2);
+    background:rgba(255,255,255,.22);border-bottom:1px solid var(--glassline)}
+  html[data-theme="dark"] .chead{background:rgba(255,255,255,.04)}
+  .cbody{flex:1;overflow:auto;padding:5px}
+  .crow{display:flex;align-items:center;gap:9px;height:28px;padding:0 9px;border-radius:7px;cursor:default;white-space:nowrap}
+  .crow:hover{background:var(--row-hover)}
+  .crow.sel{background:var(--sel);color:var(--sel-text)}
+  .crow.sel .chev{color:#fff}
+  .cnm{flex:1;overflow:hidden;text-overflow:ellipsis}
+  .chev{color:var(--text2);font-size:14px}
+  .cnote{padding:8px 10px;font-size:11.5px;color:var(--text2)}
+
+  /* list */
+  .lhead{display:flex;gap:8px;height:28px;align-items:center;padding:0 13px;font-size:11px;font-weight:600;
+    color:var(--text2);background:rgba(255,255,255,.22);border-bottom:1px solid var(--glassline);user-select:none}
+  html[data-theme="dark"] .lhead{background:rgba(255,255,255,.04)}
+  .lhead span{cursor:pointer}.lhead span:hover{color:var(--text)}
+  .lhead .nm{flex:1}.lhead .kd{width:110px}.lhead .sz{width:84px;text-align:right}.lhead .dt{width:150px}
+  .lwrap{flex:1;overflow:auto;position:relative}
+  .lspacer{position:relative;width:100%}
+  .lrow{position:absolute;left:0;right:0;display:flex;gap:8px;align-items:center;height:29px;padding:0 13px;cursor:default}
+  .lrow:hover{background:var(--row-hover)}
+  .lrow.sel{background:var(--sel);color:var(--sel-text)}
+  .lrow.sel .kd,.lrow.sel .sz,.lrow.sel .dt{color:#eaf3ff}
+  .lrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lrow .kd{width:110px;color:var(--text2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lrow .sz{width:84px;text-align:right;color:var(--text2);font-variant-numeric:tabular-nums}
+  .lrow .dt{width:150px;color:var(--text2);font-variant-numeric:tabular-nums}
+  .grow{position:absolute;left:0;right:0;height:29px;display:flex;align-items:center;padding:0 13px;
+    font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text2)}
+
+  /* grid */
+  .grid{flex:1;overflow:auto;padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));
+    gap:16px 8px;align-content:start}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:7px;padding:9px 4px;border-radius:9px;cursor:default}
+  .cell:hover{background:var(--row-hover)}
+  .cell.sel{background:var(--sel);color:#fff}
+  .cell.sel .lbl{color:#fff}
+  .cell .ic{width:44px;height:44px}
+  .cell .lbl{font-size:11.5px;text-align:center;line-height:1.25;max-width:98px;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:var(--text)}
+
+  /* info */
+  .info{width:274px;flex:0 0 274px;padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px;
+    background:var(--glass2);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+    border-left:1px solid var(--glassline)}
+  .info.hide{display:none}
+  .info .ic.bigicon{width:66px;height:66px;align-self:center}
+  .info .nm{font-weight:600;font-size:13.5px;text-align:center;word-break:break-word}
+  .info .kind{color:var(--text2);font-size:11.5px;text-align:center;margin-top:-7px}
+  .kv{display:flex;flex-direction:column;gap:7px;font-size:12px;border-top:1px solid var(--side-line);padding-top:12px}
+  .kv div{display:flex;gap:8px}.kv b{color:var(--text2);font-weight:500;width:80px;flex:0 0 80px}
+  .kv span{flex:1;word-break:break-all}
+  .chips2{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{background:var(--chipbg);border:1px solid var(--chipline);color:var(--chiptext);border-radius:5px;padding:1px 7px;font-size:11px}
+  .peek{margin:0;padding:9px;background:rgba(255,255,255,.55);border:1px solid var(--glassline);border-radius:8px;
+    font:11.5px/1.5 var(--mono);color:var(--text);max-height:190px;overflow:auto;white-space:pre-wrap}
+  html[data-theme="dark"] .peek{background:rgba(0,0,0,.28)}
+  .thumb{height:150px;border-radius:8px;border:1px solid var(--field-line);display:flex;align-items:center;
+    justify-content:center;color:#e8f0ff;font-size:11.5px;background:linear-gradient(135deg,#3f6fb5,#7a54a8 55%,#2f7d63)}
+
+  /* status */
+  .status{display:flex;align-items:center;gap:12px;height:27px;padding:0 14px;font-size:11.5px;color:var(--text2);
+    background:var(--glass2);border-top:1px solid var(--glassline)}
+  .status .stamp{margin-left:auto}
+  .status .perf{color:var(--ok)}
+  .disk{display:flex;align-items:center;gap:6px}
+  .disk .bar{width:56px;height:4px;border-radius:3px;background:rgba(127,127,127,.3);overflow:hidden}
+  .disk .bar i{display:block;height:100%;background:var(--accent)}
+
+  /* context menu */
+  .ctx{position:fixed;z-index:60;min-width:248px;max-height:86vh;overflow:auto;padding:6px;display:none;
+    background:var(--card);border:1px solid var(--chrome-line);border-radius:11px;box-shadow:var(--shadow)}
+  .ctx.show{display:block}
+  .mi{display:flex;align-items:center;gap:9px;height:28px;padding:0 9px;border-radius:7px;cursor:pointer;font-size:12.5px;color:var(--text)}
+  .mi:hover{background:var(--sel);color:#fff}
+  .mi:hover .ic{color:#fff}.mi:hover kbd{color:#dbeaff}
+  .mi .ic{width:15px;height:15px;flex:0 0 15px;color:var(--text2)}
+  .mi span{flex:1;white-space:nowrap}
+  .mi kbd{font:inherit;font-size:11px;color:var(--text2)}
+  .mi.dis{opacity:.4;pointer-events:none}
+  .msep{height:1px;background:var(--side-line);margin:5px 6px}
+  .mlabel{padding:6px 9px 2px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text2)}
+
+  /* modals */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;align-items:flex-start;justify-content:center;
+    padding-top:14vh;z-index:70}
+  .modal.show{display:flex}
+  .card{width:380px;max-height:76vh;overflow:auto;background:var(--card);border:1px solid var(--chrome-line);
+    border-radius:12px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:10px}
+  .card h3{margin:0;font-size:13px;font-weight:600}
+  .card input{height:31px;border-radius:7px;border:1px solid var(--field-line);background:var(--field);color:var(--text);
+    padding:0 9px;font:inherit;outline:none}
+  .card input:focus{border-color:var(--accent)}
+  .card .row{display:flex;gap:8px;justify-content:flex-end}
+  .pbtn{height:28px;padding:0 14px;border-radius:7px;border:1px solid var(--field-line);background:var(--field);
+    color:var(--text);font:inherit;cursor:pointer}
+  .pbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pbtn.small{height:24px;padding:0 10px;font-size:11.5px}
+  .prov{display:flex;gap:8px}.prov .pbtn{flex:1;padding:0 8px}
+  .prov .pbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .acct{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--side-line);border-radius:9px}
+  .acct .ic{width:26px;height:26px}
+  .acct .meta{flex:1;min-width:0}
+  .acct .meta b{display:block;font-size:12.5px}
+  .acct .meta small{color:var(--text2);font-size:11px}
+  .qbig{height:6px;border-radius:4px;background:rgba(127,127,127,.28);overflow:hidden;margin-top:5px}
+  .qbig i{display:block;height:100%;background:var(--accent)}
+  .qbig.warn i{background:var(--warn)} .qbig.bad i{background:var(--bad)}
+
+  /* quick look */
+  .ql{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+    background:rgba(10,12,18,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .ql.show{display:flex}
+  .qlbox{width:min(760px,86vw);max-height:82vh;background:var(--card);border:1px solid var(--chrome-line);
+    border-radius:16px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .qlbox .qhead{display:flex;align-items:center;gap:10px;font-weight:600}
+  .qlbox .qhead .ic{width:28px;height:28px}
+  .qlbox pre{margin:0;padding:12px;background:rgba(127,127,127,.12);border-radius:10px;
+    font:12px/1.55 var(--mono);white-space:pre-wrap;max-height:56vh;overflow:auto}
+  .qlbox .qimg{height:44vh;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#eaf1ff;
+    background:linear-gradient(135deg,#2f4a78,#4a2f6b 55%,#255245)}
+
+  /* palette */
+  .pal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-start;justify-content:center;padding-top:12vh;
+    background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .pal.show{display:flex}
+  .palbox{width:min(560px,90vw);background:var(--card);border:1px solid var(--chrome-line);border-radius:13px;
+    box-shadow:var(--shadow);overflow:hidden}
+  .palbox input{width:100%;height:44px;border:none;border-bottom:1px solid var(--side-line);background:transparent;
+    color:var(--text);font:14px inherit;padding:0 16px;outline:none}
+  .pallist{max-height:46vh;overflow:auto;padding:6px}
+  .palitem{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:12.5px}
+  .palitem.on,.palitem:hover{background:var(--sel);color:#fff}
+  .palitem .ic{width:16px;height:16px;color:var(--text2)}
+  .palitem.on .ic{color:#fff}
+  .palitem small{margin-left:auto;color:var(--text2);font-size:11px}
+  .palitem.on small{color:#dbeaff}
+
+  /* toasts */
+  .toasts{position:fixed;right:22px;bottom:22px;z-index:95;display:flex;flex-direction:column;gap:8px}
+  .toast{min-width:240px;background:var(--card);border:1px solid var(--chrome-line);border-radius:10px;
+    box-shadow:var(--shadow);padding:10px 12px;font-size:12.5px;display:flex;flex-direction:column;gap:6px;
+    animation:slidein .18s ease-out}
+  @keyframes slidein{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+  .toast .tbar{height:4px;border-radius:3px;background:rgba(127,127,127,.3);overflow:hidden}
+  .toast .tbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+
+  /* cloud */
+  .acctWrap{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--side-line);border-radius:10px}
+  .acct{display:flex;align-items:center;gap:10px}
+  .acct .meta{flex:1;min-width:0}
+  .acct .meta b{display:flex;align-items:center;gap:6px;font-size:12.5px}
+  .acct .meta small{display:block;color:var(--text2);font-size:11px;margin-top:2px}
+  .arow{display:flex;gap:6px;justify-content:flex-end}
+  .sbar{height:5px;border-radius:4px;background:rgba(127,127,127,.25);overflow:hidden}
+  .sbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .logbox{max-height:110px;overflow:auto;background:rgba(127,127,127,.1);border-radius:8px;padding:7px;
+    font:11px/1.5 var(--mono);color:var(--text2)}
+  .pl .dot{flex:0 0 7px;width:7px;min-width:7px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block;flex:0 0 7px}
+  .dot.syncing{background:var(--accent);animation:pulse 1s infinite}
+  .dot.paused{background:var(--warn)} .dot.error{background:var(--bad)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .browserbar{display:flex;align-items:center;gap:6px;height:30px;border-radius:8px;background:var(--field);
+    border:1px solid var(--field-line);padding:0 9px;font-size:11px;color:var(--text2);overflow:hidden;white-space:nowrap}
+  .authbody{display:flex;flex-direction:column;gap:9px;padding:2px}
+  .authhead{display:flex;align-items:center;gap:9px;font-size:13px}
+  ul.scopes{margin:0;padding-left:18px;font-size:11.5px;color:var(--text2);display:flex;flex-direction:column;gap:4px}
+  details.adv{font-size:11.5px;color:var(--text2)}
+  details.adv summary{cursor:pointer;padding:3px 0}
+  details.adv input{width:100%;margin-top:6px}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.32);border-radius:6px;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="toolbar">
+    <span class="appicon" id="appicon"></span>
+    <div class="nav">
+      <button class="ibtn" id="back" title="Peeche (Alt+Left)"></button>
+      <button class="ibtn" id="fwd" title="Aage (Alt+Right)"></button>
+    </div>
+    <div class="title" id="title"></div>
+    <div class="right">
+      <div class="seg" id="seg">
+        <button data-view="list" title="List"></button>
+        <button data-view="columns" class="on" title="Columns"></button>
+        <button data-view="icons" title="Icons"></button>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+        <input id="search" placeholder="Search (Enter = sab jagah)">
+      </label>
+      <span class="sep"></span>
+      <button class="ibtn" id="btnDual" title="Dual pane (F3)"></button>
+      <button class="ibtn on" id="btnAuto" title="Auto-organize"></button>
+      <button class="ibtn" id="btnInfo" title="Info panel (Space)"></button>
+      <button class="ibtn" id="btnTheme" title="Light / Dark"></button>
+      <button class="ibtn" id="btnNew" title="New folder (Ctrl+N)"></button>
+    </div>
+  </div>
+
+  <div class="crumbs" id="crumbs"></div>
+  <div class="tabstrip" id="tabstrip"></div>
+
+  <div class="main">
+    <aside class="sidebar" id="sidebar"></aside>
+    <section class="content" id="content"></section>
+    <aside class="info" id="info"></aside>
+  </div>
+
+  <div class="status">
+    <span id="stCount"></span>
+    <span id="stSel"></span>
+    <span class="disk" id="stDisk"></span>
+    <span id="stPerf" class="perf"></span>
+    <span class="stamp" id="stamp"></span>
+  </div>
+</div>
+
+<div class="ctx" id="ctx"></div>
+<div class="toasts" id="toasts"></div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <h3 id="mTitle">Rename</h3>
+    <input id="mInput">
+    <div class="row"><button class="pbtn" id="mCancel">Cancel</button><button class="pbtn primary" id="mOk">OK</button></div>
+  </div>
+</div>
+
+<div class="modal" id="cloudModal">
+  <div class="card" style="width:430px">
+    <h3>Cloud sync</h3>
+    <div id="cloudBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="propsModal">
+  <div class="card">
+    <h3>Properties</h3>
+    <div class="kv" id="propsBody" style="border:none;padding-top:0"></div>
+    <div class="row"><button class="pbtn primary" id="propsOk">Done</button></div>
+  </div>
+</div>
+
+<div class="ql" id="ql"><div class="qlbox" id="qlbox"></div></div>
+
+<div class="pal" id="pal">
+  <div class="palbox">
+    <input id="palInput" placeholder="Command ya folder dhundo…">
+    <div class="pallist" id="palList"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ================= icons ================= */
+const S = (c, w) => `fill="none" stroke="${c}" stroke-width="${w || 1.7}" stroke-linecap="round" stroke-linejoin="round"`;
+const FOLDER = c => `
+  <path d="M2.6 8.4A2 2 0 0 1 4.6 6.4h3.3l1.9 2.1h8.9a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2z" fill="${c}" opacity=".5"/>
+  <path d="M2.6 11.2A2 2 0 0 1 4.6 9.2h14.8a2 2 0 0 1 2 2v5.4a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2z" fill="${c}"/>
+  <path d="M4.4 11.4h15.2" stroke="#fff" stroke-opacity=".32" stroke-width="1"/>`;
+const PAGE = c => `
+  <path d="M6.4 3.2h6.3l4.7 4.7v11.6a1.1 1.1 0 0 1-1.1 1.1H6.4a1.1 1.1 0 0 1-1.1-1.1V4.3a1.1 1.1 0 0 1 1.1-1.1z" fill="${c}"/>
+  <path d="M12.7 3.2v4.7h4.7" fill="#fff" fill-opacity=".28"/>
+  <path d="M12.7 3.2v4.7h4.7" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".9"/>`;
+
+const ICONS = {
+  folder: c => FOLDER(c),
+  home: c => `<path d="M3.4 11.2 12 3.6l8.6 7.6" ${S(c)}/><path d="M5.8 10.4v9.6h12.4v-9.6" ${S(c)}/><path d="M9.8 20v-4.6h4.4V20" ${S(c, 1.4)}/>`,
+  docs: c => `<path d="M6.6 3.4h6.2l4.6 4.6v11.4a1 1 0 0 1-1 1H6.6a1 1 0 0 1-1-1V4.4a1 1 0 0 1 1-1z" ${S(c)}/><path d="M9 9.8h5.6M9 12.6h5.6M9 15.4h3.4" ${S(c, 1.4)}/>`,
+  download: c => `<path d="M12 3.8v9.6" ${S(c)}/><path d="M7.8 10 12 14.4 16.2 10" ${S(c)}/><path d="M4.4 17.2v2.2h15.2v-2.2" ${S(c)}/>`,
+  pictures: c => `<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.4" ${S(c)}/><circle cx="8.6" cy="9.4" r="1.5" fill="${c}"/><path d="M4.2 17.8l4.8-4.8 3.2 3.2 2.6-2.4 4.8 4.4" ${S(c, 1.5)}/>`,
+  music: c => `<path d="M9.2 17.4V7.4l8.2-1.8v9.6" ${S(c)}/><circle cx="7.2" cy="17.8" r="2.1" ${S(c, 1.5)}/><circle cx="15.4" cy="15.8" r="2.1" ${S(c, 1.5)}/>`,
+  videos: c => `<rect x="3.2" y="5.2" width="12.6" height="13.4" rx="2.4" ${S(c)}/><path d="M15.8 10.2l4.8-2.6v8.8l-4.8-2.6z" ${S(c, 1.5)}/>`,
+  grid: c => `<rect x="3.8" y="3.8" width="6.6" height="6.6" rx="1.8" ${S(c, 1.6)}/><rect x="13.6" y="3.8" width="6.6" height="6.6" rx="1.8" ${S(c, 1.6)}/><rect x="3.8" y="13.6" width="6.6" height="6.6" rx="1.8" ${S(c, 1.6)}/><rect x="13.6" y="13.6" width="6.6" height="6.6" rx="1.8" ${S(c, 1.6)}/>`,
+  cloud: c => `<path d="M7.2 18.6h9.9a3.7 3.7 0 0 0 .6-7.3 5.3 5.3 0 0 0-10.2-1.2 4.1 4.1 0 0 0-.3 8.5z" ${S(c)}/>`,
+  drive: c => `<rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6" ${S(c)}/><circle cx="7.9" cy="12" r="1.6" fill="${c}"/><path d="M12.2 11.1h5.6M12.2 14.2h3.8" ${S(c, 1.4)}/>`,
+  trash: c => `<path d="M4.6 6.8h14.8M9.2 6.8V4.6h5.6v2.2M6.4 6.8l.9 12.4a1.4 1.4 0 0 0 1.4 1.3h6.6a1.4 1.4 0 0 0 1.4-1.3l.9-12.4" ${S(c)}/><path d="M10.3 10.4v6.6M13.7 10.4v6.6" ${S(c, 1.3)}/>`,
+  tag: c => `<path d="M11.4 3.4h6.4a1.8 1.8 0 0 1 1.8 1.8v6.4a2 2 0 0 1-.6 1.4l-6.9 6.9a1.8 1.8 0 0 1-2.6 0L3.7 14a1.8 1.8 0 0 1 0-2.6l6.4-6.4a2 2 0 0 1 1.3-.6z" ${S(c)}/><circle cx="15.6" cy="7.4" r="1.35" fill="${c}"/>`,
+  plus: c => `<path d="M12 5.2v13.6M5.2 12h13.6" ${S(c)}/>`,
+  back: c => `<path d="M15 5l-7 7 7 7" ${S(c)}/>`,
+  fwd: c => `<path d="M9 5l7 7-7 7" ${S(c)}/>`,
+  auto: c => `<path d="M3.8 7.2h8.4M3.8 12h12M3.8 16.8h6.4" ${S(c)}/><path d="M17.2 13.2l.95 2.45 2.45.95-2.45.95-.95 2.45-.95-2.45-2.45-.95 2.45-.95z" fill="${c}"/>`,
+  info: c => `<circle cx="12" cy="12" r="8.4" ${S(c)}/><path d="M12 11.2v5.4M12 7.9v.9" ${S(c, 1.8)}/>`,
+  moon: c => `<path d="M20 14.4A8.4 8.4 0 1 1 9.6 4a6.7 6.7 0 0 0 10.4 10.4z" ${S(c)}/>`,
+  sun: c => `<circle cx="12" cy="12" r="4.2" ${S(c)}/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" ${S(c, 1.5)}/>`,
+  open: c => `<path d="M3.4 7.4A1.9 1.9 0 0 1 5.3 5.5h3.6l1.9 2.1h8a1.9 1.9 0 0 1 1.9 1.9v7.1a1.9 1.9 0 0 1-1.9 1.9H5.3a1.9 1.9 0 0 1-1.9-1.9z" ${S(c)}/>`,
+  newtab: c => `<rect x="3.6" y="6.4" width="12.2" height="13.2" rx="2.2" ${S(c)}/><path d="M8.4 3.6h10a1.9 1.9 0 0 1 1.9 1.9v10" ${S(c, 1.5)}/>`,
+  cut: c => `<circle cx="6.8" cy="17.4" r="2.5" ${S(c, 1.5)}/><circle cx="17.2" cy="17.4" r="2.5" ${S(c, 1.5)}/><path d="M8.4 15.2 18 4M15.6 15.2 6 4" ${S(c)}/>`,
+  copy: c => `<rect x="8.4" y="8.4" width="11.2" height="11.2" rx="2.2" ${S(c)}/><path d="M15.6 8.4V6.2a2 2 0 0 0-2-2H6.2a2 2 0 0 0-2 2v7.4a2 2 0 0 0 2 2h2.2" ${S(c, 1.5)}/>`,
+  paste: c => `<path d="M9 4.6h6v2.4H9z" ${S(c, 1.4)}/><path d="M15 5.8h2.4a1.7 1.7 0 0 1 1.7 1.7v10.8a1.7 1.7 0 0 1-1.7 1.7H6.6a1.7 1.7 0 0 1-1.7-1.7V7.5a1.7 1.7 0 0 1 1.7-1.7H9" ${S(c)}/>`,
+  rename: c => `<path d="M4.4 19.6l1-4.1 9.7-9.7 3.1 3.1-9.7 9.7z" ${S(c)}/><path d="M13.2 6.6l3.1 3.1" ${S(c, 1.4)}/>`,
+  duplicate: c => `<rect x="3.8" y="3.8" width="9.8" height="9.8" rx="2" ${S(c)}/><rect x="10.4" y="10.4" width="9.8" height="9.8" rx="2" ${S(c)}/>`,
+  zip: c => `<rect x="4.8" y="3.6" width="14.4" height="16.8" rx="2.2" ${S(c)}/><path d="M11 3.6v2.2M11 7.2v2.2M11 10.8v2.2M11 14.4v1.2" ${S(c, 1.4)}/><path d="M9.6 17.2h2.8" ${S(c, 1.4)}/>`,
+  extract: c => `<rect x="4.8" y="3.6" width="14.4" height="16.8" rx="2.2" ${S(c)}/><path d="M12 8v5.6M9.6 11.2 12 13.6l2.4-2.4" ${S(c, 1.4)}/>`,
+  sort: c => `<path d="M4.4 7h9M4.4 12h6M4.4 17h4" ${S(c)}/><path d="M17 5.4v13M14.4 15.8 17 18.4l2.6-2.6" ${S(c, 1.4)}/>`,
+  eye: c => `<path d="M2.6 12S6 6.4 12 6.4 21.4 12 21.4 12 18 17.6 12 17.6 2.6 12 2.6 12z" ${S(c)}/><circle cx="12" cy="12" r="2.6" ${S(c, 1.4)}/>`,
+  refresh: c => `<path d="M19.4 12a7.4 7.4 0 1 1-2.4-5.4" ${S(c)}/><path d="M19.6 4.6v4.2h-4.2" ${S(c, 1.5)}/>`,
+  terminal: c => `<rect x="3.2" y="4.4" width="17.6" height="15.2" rx="2.4" ${S(c)}/><path d="M7.2 9.6l2.8 2.6-2.8 2.6M12.6 15h4.2" ${S(c, 1.5)}/>`,
+  link: c => `<path d="M10.4 13.6a3.7 3.7 0 0 0 5.2 0l2.2-2.2a3.7 3.7 0 0 0-5.2-5.2L11.4 7.4" ${S(c)}/><path d="M13.6 10.4a3.7 3.7 0 0 0-5.2 0l-2.2 2.2a3.7 3.7 0 0 0 5.2 5.2l1.2-1.2" ${S(c)}/>`,
+  restore: c => `<path d="M4.6 11.4a7.4 7.4 0 1 1 2.4 5.4" ${S(c)}/><path d="M4.4 4.6v4.2h4.2" ${S(c, 1.5)}/>`,
+  star: c => `<path d="M12 3.6l2.5 5.1 5.6.8-4.1 4 1 5.6-5-2.6-5 2.6 1-5.6-4.1-4 5.6-.8z" ${S(c, 1.5)}/>`,
+  dual: c => `<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.2" ${S(c)}/><path d="M12 4.4v15.2" ${S(c, 1.4)}/>`,
+  cmd: c => `<rect x="3.4" y="3.4" width="17.2" height="17.2" rx="4" ${S(c)}/><path d="M9 9h6v6H9z" ${S(c, 1.4)}/>`,
+  sync: c => `<path d="M6 8.4A6.6 6.6 0 0 1 18 9" ${S(c)}/><path d="M18 15.6A6.6 6.6 0 0 1 6 15" ${S(c)}/><path d="M18 4.6V9h-4.4M6 19.4V15h4.4" ${S(c, 1.5)}/>`,
+  file: c => PAGE(c),
+  text: c => PAGE(c) + `<path d="M8.4 11.6h6.2M8.4 14h6.2M8.4 16.4h4" stroke="#fff" stroke-opacity=".9" stroke-width="1.15" fill="none" stroke-linecap="round"/>`,
+  code: c => PAGE(c) + `<path d="M9.8 11.6 8.2 13.8l1.6 2.2M13.4 11.6l1.6 2.2-1.6 2.2" stroke="#fff" stroke-opacity=".95" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  image: c => PAGE(c) + `<circle cx="9.6" cy="11.8" r="1.05" fill="#fff" fill-opacity=".9"/><path d="M7.6 17.4l2.7-2.9 1.8 1.9 1.7-1.5 2.1 2.5" stroke="#fff" stroke-opacity=".9" stroke-width="1.1" fill="none" stroke-linejoin="round"/>`,
+  archive: c => PAGE(c) + `<path d="M10.8 8.6h2.2M10.8 10.8h2.2M10.8 13h2.2" stroke="#fff" stroke-opacity=".9" stroke-width="1.15" stroke-linecap="round"/>`,
+  pdf: c => PAGE(c) + `<text x="7.8" y="17.2" font-size="4.4" font-family="system-ui,sans-serif" font-weight="700" fill="#fff" fill-opacity=".95">PDF</text>`,
+  video: c => PAGE(c) + `<path d="M10.4 11.4l4 2.4-4 2.4z" fill="#fff" fill-opacity=".92"/>`,
+  audio: c => PAGE(c) + `<path d="M11 16.6v-5l3.2-.9v5" stroke="#fff" stroke-opacity=".92" stroke-width="1.15" fill="none"/><circle cx="10.1" cy="16.9" r="1" fill="#fff" fill-opacity=".92"/><circle cx="13.3" cy="16" r="1" fill="#fff" fill-opacity=".92"/>`,
+  app: () => `<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#3b82f6"/>
+    <path d="M6 9.2A1.6 1.6 0 0 1 7.6 7.6h2.7l1.5 1.7h4.6a1.6 1.6 0 0 1 1.6 1.6v4.9a1.6 1.6 0 0 1-1.6 1.6H7.6A1.6 1.6 0 0 1 6 15.8z" fill="#fff" fill-opacity=".95"/>
+    <circle cx="16.4" cy="16.6" r="2.6" fill="#1e3a8a"/><circle cx="16.4" cy="16.6" r="1" fill="#fff"/>`,
+};
+
+const KIND_COLOR = { folder:"#4a9bff", image:"#3ecf8e", text:"#8e8e93", code:"#b06bd8", archive:"#e5a50a", pdf:"#ff5a52", video:"#ff8a3d", audio:"#c061cb" };
+const KIND_NAME  = { folder:"Folder", image:"Image", text:"Text", code:"Source code", archive:"Archive", pdf:"PDF", video:"Video", audio:"Audio" };
+const PLACE_ICON = { Home:"home", Documents:"docs", Downloads:"download", Pictures:"pictures", Music:"music", Videos:"videos", Projects:"grid", Root:"drive", Trash:"trash" };
+const icon = (name, size, color) => {
+  const fn = ICONS[name] || ICONS.file;
+  return `<svg class="ic" viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" style="color:${color || "currentColor"}">${fn(color || "currentColor")}</svg>`;
+};
+const fileIcon = (kind, size) => icon(kind === "folder" ? "folder" : kind, size, KIND_COLOR[kind] || "#8e8e93");
+
+/* ================= data ================= */
+const HOME = "/home/ayush";
+const FS = {};
+const MON = { Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12 };
+const tsOf = s => { const m = /(\d{1,2}) (\w{3}) (\d{4})/.exec(s || ""); return m ? +m[3] * 10000 + (MON[m[2]] || 0) * 100 + +m[1] : 0; };
+const d = (name, extra) => Object.assign({ name, dir: true, mtime: "12 Dec 2026", ts: tsOf("12 Dec 2026"), tags: [] }, extra || {});
+const f = (name, size, kind, mtime, body, tags) => ({ name, dir: false, size, kind, mtime: mtime || "20 Dec 2026", ts: tsOf(mtime || "20 Dec 2026"), body: body || "", tags: tags || [] });
+
+FS[HOME] = [
+  d("Documents"), d("Downloads"), d("Pictures"), d("Music"), d("Videos"), d("Projects"), d("Big Folder 20k"),
+  d(".config", { hidden: true }),
+  f("notes.md", 2140, "text", "20 Dec 2026, 11:42", "# Notes\n\n- RustyFM: GTK4 + Rust\n- dual pane, archives, cloud\n", ["work"]),
+  f("todo.txt", 880, "text", "19 Dec 2026, 21:10", "1. cargo build --release\n2. bash build-deb.sh\n", ["work"]),
+  f("screenshot.png", 482113, "image", "18 Dec 2026, 09:03", "", ["design"]),
+  f("backup.zip", 1884322, "archive", "20 Dec 2026, 12:02"),
+  f("main.rs", 16438, "code", "20 Dec 2026, 12:14", "fn main() {\n    println!(\"rustyfm\");\n}\n", ["code"]),
+];
+FS[HOME + "/Documents"] = [
+  d("invoices"), d("scans"), d("tax-2025"),
+  f("resume.pdf", 184320, "pdf", "02 Nov 2026"),
+  f("passport-scan.png", 1048576, "image", "14 Oct 2026"),
+  f("notes-2026.md", 5320, "text", "20 Dec 2026, 08:55", "## 2026\n\n- Rust seekhna\n", ["work", "personal"]),
+];
+FS[HOME + "/Documents/invoices"] = [
+  f("nov-2026.pdf", 92160, "pdf", "01 Dec 2026"), f("oct-2026.pdf", 90112, "pdf", "01 Nov 2026"), f("sep-2026.pdf", 89000, "pdf", "01 Oct 2026"),
+];
+FS[HOME + "/Documents/scans"] = [f("aadhaar.png", 742400, "image", "05 Sep 2026")];
+FS[HOME + "/Documents/tax-2025"] = [f("itr.pdf", 320400, "pdf", "31 Jul 2026")];
+FS[HOME + "/Downloads"] = [
+  d("linux-isos"),
+  f("rustyfm_0.1.0_amd64.deb", 2457600, "archive", "20 Dec 2026, 12:28"),
+  f("gtk4-demo.mp4", 18432000, "video", "11 Dec 2026"),
+  f("song.flac", 31457280, "audio", "07 Dec 2026"),
+];
+FS[HOME + "/Downloads/linux-isos"] = [f("debian-12.iso", 3865470976, "archive", "01 Dec 2026")];
+FS[HOME + "/Pictures"] = [f("wallpaper.jpg", 2359296, "image", "22 Nov 2026"), f("trip.png", 4194304, "image", "03 Aug 2026")];
+FS[HOME + "/Music"] = [f("playlist.m3u", 420, "text", "14 Nov 2026", "#EXTM3U\nsong.flac\n")];
+FS[HOME + "/Videos"] = [f("screen-record.mp4", 94371840, "video", "16 Dec 2026")];
+FS[HOME + "/Projects"] = [d("rustyfm"), d("dotfiles"), f("README.md", 640, "text", "12 Dec 2026", "# projects\n")];
+FS[HOME + "/Projects/rustyfm"] = [d("src"), d("design"), d("packaging"), f("Cargo.toml", 257, "code", "20 Dec 2026", "[package]\nname = \"rustyfm\"\n")];
+FS[HOME + "/Projects/rustyfm/src"] = [
+  f("main.rs", 16438, "code", "20 Dec 2026"), f("pane.rs", 9636, "code", "20 Dec 2026"),
+  f("preview.rs", 4596, "code", "20 Dec 2026"), f("fsutil.rs", 12712, "code", "20 Dec 2026"),
+];
+FS[HOME + "/Projects/dotfiles"] = [f("bashrc", 1200, "text", "10 Dec 2026", "alias ll='ls -la'\n")];
+FS["/trash"] = [f("old-draft.md", 1200, "text", "10 Dec 2026", "trashed")];
+
+/* archives (zip ko folder ki tarah kholna) */
+const ARCHIVES = {
+  [HOME + "/backup.zip"]: [
+    d("photos"), d("docs"),
+    f("readme.txt", 512, "text", "18 Dec 2026", "backup of home\n"),
+    f("db.sql", 204800, "text", "18 Dec 2026", "-- dump\n"),
+  ],
+  [HOME + "/Downloads/rustyfm_0.1.0_amd64.deb"]: [],
+  [HOME + "/Downloads/linux-isos/debian-12.iso"]: [],
+};
+ARCHIVES[HOME + "/backup.zip/photos"] = [f("img-001.jpg", 1048576, "image", "18 Dec 2026"), f("img-002.jpg", 1048576, "image", "18 Dec 2026")];
+ARCHIVES[HOME + "/backup.zip/docs"] = [f("cv.pdf", 91234, "pdf", "18 Dec 2026")];
+
+const EXT = { image:"png", text:"txt", code:"rs", archive:"zip", pdf:"pdf", video:"mp4", audio:"flac" };
+function bigFolder() {
+  if (FS[HOME + "/Big Folder 20k"]) return FS[HOME + "/Big Folder 20k"];
+  const arr = [], kinds = ["image","text","code","archive","pdf","video","audio"];
+  for (let i = 0; i < 20000; i++) {
+    const k = kinds[i % kinds.length];
+    arr.push(f("file-" + String(i).padStart(5, "0") + "." + EXT[k], 1024 * ((i % 900) + 1), k, "1 Dec 2026"));
+  }
+  FS[HOME + "/Big Folder 20k"] = arr;
+  return arr;
+}
+
+const PLACES = [
+  ["Home", HOME], ["Documents", HOME + "/Documents"], ["Downloads", HOME + "/Downloads"],
+  ["Pictures", HOME + "/Pictures"], ["Music", HOME + "/Music"], ["Videos", HOME + "/Videos"], ["Projects", HOME + "/Projects"],
+];
+const LOCATIONS = [["Root", "/"], ["Trash", "/trash"]];
+const CLOUD_FILES = {
+  OneDrive: [d("Attachments"), d("Camera Roll"), f("resume-onedrive.docx", 91234, "text", "18 Dec 2026", "CV"),
+    f("family.jpg", 1200000, "image", "10 Dec 2026"), f("budget.xlsx", 20480, "text", "02 Dec 2026")],
+  "Google Drive": [d("Colab Notebooks"), f("plan.gdoc", 4096, "text", "15 Dec 2026"), f("screenshots.zip", 5242880, "archive", "11 Dec 2026")],
+  Dropbox: [f("notes-sync.md", 3200, "text", "12 Dec 2026", "# synced\n")],
+};
+
+/* ================= state ================= */
+const mkPane = (path, view) => ({ path, view: view || "columns", cols: [{ path, sel: -1 }], sel: new Set(), primary: -1, mode: "browse", results: [], hist: [path], hi: 0 });
+const state = {
+  theme: "light", auto: true, sort: "name", asc: true, showHidden: false,
+  clip: null, cloud: [], undo: [], pinned: [], dual: false,
+  panes: [mkPane(HOME)], active: 0,
+  tabs: [{ label: "Home" }], tab: 0,
+  filter: "", filterType: "all",
+};
+const cur = () => state.panes[state.active];
+const other = () => state.panes[state.active === 0 ? 1 : 0];
+
+/* ================= helpers ================= */
+const kindOf = e => e.dir ? "folder" : (e.kind || "text");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const baseName = p => p === "/" ? "Root" : (p === HOME ? "Home" : (p.slice(p.lastIndexOf("/") + 1) || p));
+const parentOf = p => {
+  const inArchive = /\.(zip|deb|iso)\//.test(p);
+  if (inArchive) { const i = p.lastIndexOf("/"); return i <= 0 ? "/" : p.slice(0, i); }
+  if (p === "/") return "/";
+  const i = p.lastIndexOf("/");
+  return i <= 0 ? "/" : p.slice(0, i);
+};
+const join = (dir, name) => dir === "/" ? "/" + name : dir + "/" + name;
+const isArchivePath = p => /\.(zip|deb|iso)(\/|$)/.test(p);
+
+function fmtSize(b) {
+  if (!b) return "—";
+  const u = ["bytes","KB","MB","GB","TB"]; let i = 0, s = b;
+  while (s >= 1024 && i < u.length - 1) { s /= 1024; i++; }
+  return (i === 0 ? s : s.toFixed(1)) + " " + u[i];
+}
+function entriesOf(p) {
+  if (p === "/") return [d("home"), d("etc"), d("usr"), d("var"), d("tmp")];
+  if (p === HOME + "/Big Folder 20k") return bigFolder();
+  if (p.indexOf("/cloud/") === 0) return (CLOUD_FILES[p.slice(7)] || []).slice();
+  if (ARCHIVES[p]) return ARCHIVES[p].slice();
+  return (FS[p] || []).slice();
+}
+
+const VIEW_CACHE = new Map();
+const TYPE_FILTER = {
+  all: () => true,
+  image: e => kindOf(e) === "image",
+  doc: e => kindOf(e) === "text" || kindOf(e) === "pdf",
+  code: e => kindOf(e) === "code",
+  media: e => kindOf(e) === "video" || kindOf(e) === "audio",
+  archive: e => kindOf(e) === "archive",
+};
+function viewEntries(p) {
+  const key = [p, state.filter, state.filterType, state.sort, state.asc, state.showHidden].join("|");
+  const hit = VIEW_CACHE.get(key);
+  if (hit) return hit;
+  let list = entriesOf(p).filter(e => state.showHidden || !e.hidden);
+  list = list.filter(TYPE_FILTER[state.filterType] || (() => true));
+  if (state.filter) { const q = state.filter.toLowerCase(); list = list.filter(e => e.name.toLowerCase().includes(q)); }
+  const dir = state.asc ? 1 : -1;
+  list.sort((a, b) => {
+    if (a.dir !== b.dir) return a.dir ? -1 : 1;
+    let r = 0;
+    if (state.sort === "size") r = a.size - b.size;
+    else if (state.sort === "date") r = (a.ts || 0) - (b.ts || 0);
+    else if (state.sort === "type") r = kindOf(a).localeCompare(kindOf(b)) || a.name.localeCompare(b.name);
+    else r = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    return r * dir;
+  });
+  if (VIEW_CACHE.size > 40) VIEW_CACHE.clear();
+  VIEW_CACHE.set(key, list);
+  return list;
+}
+const clearCache = () => VIEW_CACHE.clear();
+const locate = entry => {
+  for (const k of Object.keys(FS)) { const i = FS[k].indexOf(entry); if (i >= 0) return { key: k, index: i }; }
+  for (const k of Object.keys(ARCHIVES)) { const i = ARCHIVES[k].indexOf(entry); if (i >= 0) return { key: k, index: i, archive: true }; }
+  return null;
+};
+
+function toast(msg, opts) {
+  const box = document.getElementById("toasts");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<div>${esc(msg)}</div><div class="tbar"><i></i></div>`;
+  box.appendChild(el);
+  const bar = el.querySelector("i");
+  let pct = 0;
+  const step = () => {
+    pct += (opts && opts.fast ? 34 : 12);
+    bar.style.width = Math.min(100, pct) + "%";
+    if (pct < 100) setTimeout(step, 90);
+    else setTimeout(() => el.remove(), 700);
+  };
+  step();
+  return el;
+}
+
+/* ================= navigation ================= */
+function navTo(path, push) {
+  const p = cur();
+  p.path = path;
+  if (p.view === "columns") p.cols = [{ path, sel: -1 }];
+  p.mode = "browse"; p.results = []; p.sel = new Set(); p.primary = -1;
+  if (push !== false) { p.hist = p.hist.slice(0, p.hi + 1); p.hist.push(path); p.hi = p.hist.length - 1; }
+  render();
+}
+function goBack() { const p = cur(); if (p.hi > 0) { p.hi--; navTo(p.hist[p.hi], false); } }
+function goFwd() { const p = cur(); if (p.hi < p.hist.length - 1) { p.hi++; navTo(p.hist[p.hi], false); } }
+function openSelected() {
+  const e = currentEntry();
+  if (!e) return;
+  if (e.dir || isArchivePath(e.path || "")) { navTo(e.path || join(cur().path, e.name)); return; }
+  if (kindOf(e) === "archive") { navTo(join(cur().path, e.name)); return; }
+  quickLook(e);
+}
+function runSearch(q) {
+  if (!q.trim()) { cur().mode = "browse"; render(); return; }
+  const needle = q.toLowerCase(), out = [];
+  const scan = (key, arr) => {
+    for (const e of arr) {
+      if (e.name.toLowerCase().includes(needle)) {
+        out.push(Object.assign({}, e, { path: join(key, e.name), _ref: e }));
+        if (out.length >= 400) return true;
+      }
+    }
+    return false;
+  };
+  for (const key of Object.keys(FS)) {
+    if (key === HOME + "/Big Folder 20k") continue;
+    if (scan(key, FS[key])) break;
+  }
+  const p = cur();
+  p.mode = "search"; p.results = out; p.view = "list";
+  p.sel = new Set(); p.primary = -1;
+  syncViewButtons();
+  render();
+}
+function showTag(tag) {
+  const all = Object.keys(FS).flatMap(k => FS[k]).filter(e => (e.tags || []).includes(tag));
+  const p = cur();
+  p.mode = "search"; p.results = all.map(e => Object.assign({}, e, { _ref: e })); p.view = "list";
+  p.sel = new Set(); p.primary = -1;
+  syncViewButtons();
+  render();
+}
+function syncViewButtons() {
+  document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.view === cur().view));
+}
+
+/* ================= selection ================= */
+function currentEntry() {
+  const p = cur();
+  if (p.mode === "search") return p.primary >= 0 ? p.results[p.primary] : null;
+  if (p.view === "columns") {
+    for (let i = p.cols.length - 1; i >= 0; i--) {
+      const col = p.cols[i];
+      if (col.sel >= 0) { const items = viewEntries(col.path); if (items[col.sel]) return items[col.sel]; }
+    }
+    return null;
+  }
+  const items = viewEntries(p.path);
+  return p.primary >= 0 ? items[p.primary] : null;
+}
+function selectionEntries() {
+  const p = cur();
+  const items = p.mode === "search" ? p.results : viewEntries(p.path);
+  return [...p.sel].map(i => items[i]).filter(Boolean);
+}
+const realEntry = e => (e && e._ref) ? e._ref : e;
+
+/* ================= render ================= */
+function render(measure) {
+  const t0 = performance.now();
+  document.documentElement.dataset.theme = state.theme;
+  document.getElementById("appicon").innerHTML = icon("app", 26);
+  document.getElementById("btnTheme").innerHTML = icon(state.theme === "light" ? "moon" : "sun", 18);
+  document.getElementById("btnAuto").innerHTML = icon("auto", 18);
+  document.getElementById("btnAuto").classList.toggle("on", state.auto);
+  document.getElementById("btnInfo").innerHTML = icon("info", 18);
+  document.getElementById("btnInfo").classList.toggle("on", state.info);
+  document.getElementById("btnNew").innerHTML = icon("plus", 18);
+  document.getElementById("btnDual").innerHTML = icon("dual", 18);
+  document.getElementById("btnDual").classList.toggle("on", state.dual);
+  document.getElementById("back").innerHTML = icon("back", 18);
+  document.getElementById("fwd").innerHTML = icon("fwd", 18);
+  const p = cur();
+  document.getElementById("back").disabled = p.hi <= 0;
+  document.getElementById("fwd").disabled = p.hi >= p.hist.length - 1;
+  const seg = document.getElementById("seg");
+  seg.querySelector('[data-view="list"]').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+  seg.querySelector('[data-view="columns"]').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16 4h4v16h-4z"/></svg>';
+  seg.querySelector('[data-view="icons"]').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>';
+  syncViewButtons();
+
+  renderTitle(); renderCrumbs(); renderSidebar(); renderTabs();
+  renderPanes();
+  renderInfo();
+  renderStatus(measure === false ? null : performance.now() - t0);
+}
+
+function renderTitle() {
+  const p = cur();
+  document.getElementById("title").innerHTML =
+    "RustyFM <i>· " + esc(baseName(p.path)) + (p.mode === "search" ? " · search" : "") + "</i>";
+}
+function renderCrumbs() {
+  const p = cur();
+  const path = p.path;
+  const parts = path.split("/").filter(Boolean);
+  const segs = [{ label: "Root", path: "/" }];
+  let acc = "";
+  parts.forEach(part => { acc += "/" + part; segs.push({ label: part === "ayush" ? "Home" : part, path: acc }); });
+  const chips = ["all","image","doc","code","media","archive"].map(t =>
+    `<button class="tchip${state.filterType === t ? " on" : ""}" data-t="${t}">${t === "all" ? "All" : t}</button>`).join("");
+  document.getElementById("crumbs").innerHTML =
+    segs.map((s, i) => `<button class="crumb${i === segs.length - 1 ? " last" : ""}" data-p="${s.path}">${esc(s.label)}</button>` +
+      (i < segs.length - 1 ? '<span class="csep">›</span>' : "")).join("") +
+    `<span class="chips">${chips}</span>`;
+  document.querySelectorAll(".crumb").forEach(b => b.onclick = () => navTo(b.dataset.p));
+  document.querySelectorAll(".tchip").forEach(b => b.onclick = () => { state.filterType = b.dataset.t; render(); });
+}
+
+function renderSidebar() {
+  const curPath = cur().path;
+  const place = ([n, p]) => `<div class="pl${p === curPath ? " on" : ""}" data-p="${p}">
+      ${icon(PLACE_ICON[n] || "folder", 16, p === curPath ? "#fff" : "var(--accent)")}<span>${n}</span></div>`;
+  const cloudRows = state.cloud.map(c => {
+    const pct = Math.round(c.used / c.total * 100);
+    return `<div class="pl${curPath === "/cloud/" + c.provider ? " on" : ""}" data-p="/cloud/${c.provider}">
+      ${icon("cloud", 16, curPath === "/cloud/" + c.provider ? "#fff" : "var(--accent)")}
+      <span>${esc(c.provider)}</span>
+      <span class="dot ${c.status}"></span>
+      <span class="qbar" title="${fmtGB(c.used)} / ${fmtGB(c.total)}"><i style="width:${pct}%"></i></span></div>`;
+  }).join("");
+  const addRow = `<div class="pl add" data-add="1">${icon("plus", 16, "var(--accent)")}<span>${state.cloud.length ? "Manage accounts" : "Sign in to cloud"}</span></div>`;
+  const pinned = state.pinned.map(p => `<div class="pl${p === curPath ? " on" : ""}" data-p="${p}">
+      ${icon("star", 16, p === curPath ? "#fff" : "var(--accent)")}<span>${esc(baseName(p))}</span></div>`).join("");
+  const tagRows = ["work","personal","design"].map(t =>
+    `<div class="pl" data-tag="${t}">${icon("tag", 16, "var(--accent)")}<span>${t}</span></div>`).join("");
+
+  document.getElementById("sidebar").innerHTML =
+    "<h4>Favourites</h4>" + PLACES.map(place).join("") +
+    (state.pinned.length ? "<h4>Pinned</h4>" + pinned : "") +
+    (state.cloud.length ? "<h4>Cloud</h4>" + cloudRows + addRow : addRow) +
+    "<h4>Locations</h4>" + LOCATIONS.map(place).join("") +
+    "<h4>Tags</h4>" + tagRows;
+
+  document.querySelectorAll("#sidebar .pl").forEach(el => el.onclick = () => {
+    if (el.dataset.tag) { showTag(el.dataset.tag); return; }
+    if (el.dataset.add) { openCloudModal(); return; }
+    navTo(el.dataset.p);
+  });
+}
+
+function renderTabs() {
+  document.getElementById("tabstrip").innerHTML = state.tabs.map((t, i) =>
+    `<div class="tab${i === state.tab ? " on" : ""}" data-tab="${i}">${esc(t.label)}<span class="x" data-x="${i}">×</span></div>`
+  ).join("") + `<button class="tabadd" id="tabadd" title="New tab (Ctrl+T)">+</button>`;
+  document.querySelectorAll("[data-tab]").forEach(el => el.onclick = ev => {
+    if (ev.target.dataset.x !== undefined) {
+      if (state.tabs.length > 1) {
+        const idx = Number(ev.target.dataset.x);
+        state.tabs.splice(idx, 1); state.tabsState.splice(idx, 1);
+        state.tab = 0; state.panes = state.tabsState[0]; state.active = 0;
+      }
+    } else {
+      state.tab = Number(el.dataset.tab);
+      state.tabsState[state.tab] = state.panes;
+      state.panes = state.tabsState[state.tab];
+      state.active = 0;
+    }
+    render();
+  });
+  document.getElementById("tabadd").onclick = () => {
+    state.tabsState[state.tab] = state.panes;
+    state.tabs.push({ label: baseName(cur().path) });
+    state.tab = state.tabs.length - 1;
+    state.panes = [mkPane(cur().path, cur().view)];
+    state.tabsState[state.tab] = state.panes;
+    state.active = 0;
+    render();
+  };
+}
+
+function renderPanes() {
+  const content = document.getElementById("content");
+  content.innerHTML = "";
+  const count = state.dual ? 2 : 1;
+  for (let i = 0; i < count; i++) {
+    const p = state.panes[i] || (state.panes[i] = mkPane(HOME));
+    const el = document.createElement("div");
+    el.className = "pane" + (i === state.active ? " act" : "");
+    el.dataset.pane = i;
+    el.onclick = ev => {
+      if (state.active !== i) { state.active = i; render(); }
+    };
+    content.appendChild(el);
+    if (state.dual) {
+      const bar = document.createElement("div");
+      bar.className = "pbar";
+      bar.innerHTML = `<input value="${esc(p.path)}" data-path="${i}">`;
+      el.appendChild(bar);
+      bar.querySelector("input").addEventListener("keydown", ev => {
+        if (ev.key === "Enter") { state.active = i; navTo(ev.target.value.trim() || HOME); }
+      });
+    }
+    const body = document.createElement("div");
+    body.style.cssText = "flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden";
+    el.appendChild(body);
+    if (p.view === "columns") renderColumns(body, p, i);
+    else if (p.view === "list") renderList(body, p, i);
+    else renderIcons(body, p, i);
+  }
+}
+
+const COL_CAP = 500, GRID_CAP = 900;
+function renderColumns(root, p, idx) {
+  const wrap = document.createElement("div");
+  wrap.className = "cols";
+  p.cols.forEach((col, ci) => {
+    const items = viewEntries(col.path);
+    const shown = items.slice(0, COL_CAP);
+    const colEl = document.createElement("div");
+    colEl.className = "col";
+    colEl.innerHTML = `<div class="chead">${esc(baseName(col.path))}</div><div class="cbody">` +
+      shown.map((e, i) => `<div class="crow${col.sel === i ? " sel" : ""}" data-col="${ci}" data-i="${i}">
+        ${fileIcon(kindOf(e), 16)}<span class="cnm">${esc(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") +
+      (items.length > COL_CAP ? `<div class="cnote">+${items.length - COL_CAP} aur · list view kholo</div>` : "") +
+      "</div>";
+    colEl.querySelectorAll(".crow").forEach(row => {
+      row.onclick = () => { state.active = idx; selectInColumn(ci, Number(row.dataset.i)); };
+      row.ondblclick = () => { state.active = idx; openSelected(); };
+    });
+    wrap.appendChild(colEl);
+  });
+  root.appendChild(wrap);
+  wrap.scrollLeft = wrap.scrollWidth;
+}
+
+const ROW_H = 29;
+const vstate = {};
+function renderList(root, p, idx) {
+  const items = p.mode === "search" ? p.results : viewEntries(p.path);
+  const rows = buildRows(items, p);
+  vstate[idx] = { rows, items };
+  const head = document.createElement("div");
+  head.className = "lhead";
+  head.innerHTML = `<span class="nm" data-sort="name">Name${sortMark("name")}</span>
+    <span class="kd" data-sort="type">Kind${sortMark("type")}</span>
+    <span class="sz" data-sort="size">Size${sortMark("size")}</span>
+    <span class="dt" data-sort="date">Modified${sortMark("date")}</span>`;
+  head.querySelectorAll("span").forEach(s => s.onclick = () => {
+    if (state.sort === s.dataset.sort) state.asc = !state.asc; else { state.sort = s.dataset.sort; state.asc = true; }
+    clearCache(); render();
+  });
+  root.appendChild(head);
+
+  const wrap = document.createElement("div");
+  wrap.className = "lwrap";
+  wrap.dataset.wrap = idx;
+  const spacer = document.createElement("div");
+  spacer.className = "lspacer";
+  spacer.style.height = rows.length * ROW_H + "px";
+  spacer.dataset.spacer = idx;
+  wrap.appendChild(spacer);
+  root.appendChild(wrap);
+
+  wrap.addEventListener("scroll", () => paintList(idx), { passive: true });
+  spacer.addEventListener("click", ev => {
+    const row = ev.target.closest(".lrow");
+    if (!row) return;
+    state.active = idx;
+    const i = Number(row.dataset.i);
+    if (ev.shiftKey && p.primary >= 0) {
+      const a = Math.min(p.primary, i), b = Math.max(p.primary, i);
+      p.sel = new Set(); for (let k = a; k <= b; k++) p.sel.add(k);
+    } else if (ev.ctrlKey || ev.metaKey) {
+      if (p.sel.has(i)) p.sel.delete(i); else p.sel.add(i);
+      p.primary = i;
+    } else { p.sel = new Set([i]); p.primary = i; }
+    render(false);
+  });
+  spacer.addEventListener("dblclick", ev => {
+    const row = ev.target.closest(".lrow");
+    if (row) { state.active = idx; openSelected(); }
+  });
+  paintList(idx);
+}
+const sortMark = k => state.sort === k ? (state.asc ? " ▲" : " ▼") : "";
+
+function buildRows(items, p) {
+  if (!(state.auto && !state.filter && p.mode === "browse")) return items.map((e, i) => ({ t: "i", e, i }));
+  const groups = [
+    ["Folders", e => e.dir], ["Images", e => kindOf(e) === "image"],
+    ["Documents", e => kindOf(e) === "text" || kindOf(e) === "pdf"],
+    ["Code", e => kindOf(e) === "code"],
+    ["Media", e => kindOf(e) === "video" || kindOf(e) === "audio"],
+    ["Archives", e => kindOf(e) === "archive"],
+  ];
+  const used = new Set(), out = [];
+  groups.forEach(([label, test]) => {
+    const hits = items.map((e, i) => ({ e, i })).filter(x => test(x.e) && !used.has(x.i));
+    hits.forEach(x => used.add(x.i));
+    if (hits.length) { out.push({ t: "g", label: label + " · " + hits.length }); hits.forEach(x => out.push({ t: "i", e: x.e, i: x.i })); }
+  });
+  const rest = items.map((e, i) => ({ e, i })).filter(x => !used.has(x.i));
+  if (rest.length) { out.push({ t: "g", label: "Other · " + rest.length }); rest.forEach(x => out.push({ t: "i", e: x.e, i: x.i })); }
+  return out;
+}
+
+function paintList(idx) {
+  const v = vstate[idx];
+  const wrap = document.querySelector(`[data-wrap="${idx}"]`);
+  const spacer = document.querySelector(`[data-spacer="${idx}"]`);
+  if (!v || !wrap || !spacer) return;
+  const p = state.panes[idx];
+  const total = v.rows.length;
+  const viewH = wrap.clientHeight || 400;
+  const start = Math.max(0, Math.floor(wrap.scrollTop / ROW_H) - 6);
+  const end = Math.min(total, Math.ceil((wrap.scrollTop + viewH) / ROW_H) + 6);
+  let html = "";
+  for (let k = start; k < end; k++) {
+    const row = v.rows[k], top = k * ROW_H;
+    if (row.t === "g") { html += `<div class="grow" style="top:${top}px">${row.label}</div>`; continue; }
+    const e = row.e, sel = p.sel.has(row.i) ? " sel" : "";
+    const where = p.mode === "search"
+      ? `<span class="kd">${esc(parentOf(e.path || ""))}</span>`
+      : `<span class="kd">${KIND_NAME[kindOf(e)] || "File"}</span>`;
+    html += `<div class="lrow${sel}" data-i="${row.i}" style="top:${top}px">
+      ${fileIcon(kindOf(e), 16)}<span class="nm">${esc(e.name)}</span>${where}
+      <span class="sz">${e.dir ? "—" : fmtSize(e.size)}</span><span class="dt">${e.mtime || ""}</span></div>`;
+  }
+  spacer.innerHTML = html;
+  if (idx === state.active) document.getElementById("stPerf").textContent = total + " rows · " + (end - start) + " in DOM";
+}
+
+function renderIcons(root, p, idx) {
+  const items = viewEntries(p.path);
+  const shown = items.slice(0, GRID_CAP);
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  grid.innerHTML = shown.map((e, i) =>
+    `<div class="cell${p.sel.has(i) ? " sel" : ""}" data-i="${i}">${fileIcon(kindOf(e), 44)}<div class="lbl">${esc(e.name)}</div></div>`
+  ).join("");
+  grid.querySelectorAll(".cell").forEach(el => {
+    el.onclick = () => { state.active = idx; p.sel = new Set([Number(el.dataset.i)]); p.primary = Number(el.dataset.i); render(); };
+    el.ondblclick = () => { state.active = idx; openSelected(); };
+  });
+  root.appendChild(grid);
+}
+
+function renderInfo() {
+  const el = document.getElementById("info");
+  el.classList.toggle("hide", !state.info);
+  if (!state.info) return;
+  const picked = selectionEntries();
+  const e = picked[0] || currentEntry();
+  if (!e) { el.innerHTML = ""; return; }
+  const k = kindOf(e);
+  let body = "";
+  if (picked.length > 1) body = `<div class="kind">${picked.length} items selected</div>`;
+  else if (k === "image") body = `<div class="thumb">${fmtSize(e.size)}</div>`;
+  else if (k === "text" || k === "code") body = `<pre class="peek">${esc(e.body || "")}</pre>`;
+  const chips = (e.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("");
+  el.innerHTML = fileIcon(k, 66) +
+    `<div class="nm">${esc(e.name)}</div><div class="kind">${KIND_NAME[k] || "File"}</div>` + body +
+    `<div class="kv"><div><b>Size</b><span>${e.dir ? "—" : fmtSize(e.size)}</span></div>
+      <div><b>Modified</b><span>${e.mtime || "—"}</span></div>
+      <div><b>Where</b><span>${esc(cur().path)}</span></div></div>` +
+    (chips ? `<div class="chips2">${chips}</div>` : "") +
+    `<button class="pbtn" id="btnTag">Tags</button>`;
+  document.getElementById("btnTag").onclick = () => {
+    const real = realEntry(e);
+    prompt_("Tags (comma se alag)", (real.tags || []).join(", "), v => {
+      real.tags = v.split(",").map(s => s.trim()).filter(Boolean); clearCache(); render();
+    });
+  };
+}
+
+function renderStatus(ms) {
+  const p = cur();
+  const items = p.mode === "search" ? p.results : viewEntries(p.path);
+  const picked = selectionEntries();
+  document.getElementById("stCount").textContent = items.length + (items.length === 1 ? " item" : " items");
+  document.getElementById("stSel").textContent =
+    picked.length > 1 ? picked.length + " selected" : (picked[0] ? picked[0].name : "");
+  const used = 427.8, total = 512;
+  document.getElementById("stDisk").innerHTML =
+    `<span class="bar"><i style="width:${Math.round(used / total * 100)}%"></i></span><span>${(total - used).toFixed(1)} GB free</span>`;
+  if (ms !== null && ms !== undefined) document.getElementById("stPerf").textContent = ms.toFixed(1) + " ms";
+}
+
+/* ================= column selection ================= */
+function selectInColumn(ci, i) {
+  const p = cur();
+  const col = p.cols[ci];
+  const items = viewEntries(col.path);
+  const e = items[i];
+  if (!e) return;
+  col.sel = i;
+  p.cols = p.cols.slice(0, ci + 1);
+  if (e.dir) p.cols.push({ path: join(col.path, e.name), sel: -1 });
+  p.path = col.path;
+  p.sel = new Set([i]); p.primary = i;
+  render();
+}
+
+/* ================= context menu ================= */
+const ctxEl = () => document.getElementById("ctx");
+const closeCtx = () => ctxEl().classList.remove("show");
+
+function menuHTML(entry) {
+  const mi = (act, label, ic, sc, cls) =>
+    `<div class="mi ${cls || ""}" data-act="${act}">${icon(ic, 15)}<span>${label}</span>${sc ? `<kbd>${sc}</kbd>` : ""}</div>`;
+  const sep = '<div class="msep"></div>';
+  const inTrash = cur().path === "/trash";
+
+  if (!entry) {
+    if (inTrash) return [mi("restoreall", "Restore All", "restore"), mi("emptyt", "Empty Trash", "trash"), sep, mi("refresh", "Refresh", "refresh", "F5")].join("");
+    return [
+      mi("newfolder", "New Folder", "folder", "Ctrl+N"),
+      mi("newfile", "New File", "file"),
+      sep,
+      mi("paste", "Paste", "paste", "Ctrl+V", state.clip ? "" : "dis"),
+      mi("selectall", "Select All", "duplicate", "Ctrl+A"),
+      sep,
+      `<div class="mlabel">Sort by</div>`,
+      mi("sort:name", "Name", "sort"), mi("sort:size", "Size", "sort"),
+      mi("sort:date", "Date", "sort"), mi("sort:type", "Type", "sort"),
+      sep,
+      mi("hidden", (state.showHidden ? "Hide" : "Show") + " hidden files", "eye"),
+      mi("palette", "Command Palette", "cmd", "Ctrl+K"),
+      mi("refresh", "Refresh", "refresh", "F5"),
+      mi("terminal", "Open Terminal Here", "terminal", "F4"),
+    ].join("");
+  }
+
+  if (inTrash) return [mi("restore", "Restore", "restore"), mi("trash", "Delete Permanently", "trash", "Del"), sep, mi("props", "Properties", "info", "Space")].join("");
+
+  const k = kindOf(entry), isDir = entry.dir;
+  return [
+    mi("open", isDir ? "Open" : "Open", "open", "Enter"),
+    mi("quicklook", "Quick Look", "eye", "Space"),
+    mi("openwith", "Open With…", "link"),
+    mi("newtab", "Open in New Tab", "newtab"),
+    mi("otherpane", "Open in Other Pane", "dual"),
+    ...(isDir ? [mi("pin", "Pin to Sidebar", "star"), mi("terminal", "Open Terminal Here", "terminal", "F4")] : []),
+    sep,
+    mi("cut", "Cut", "cut", "Ctrl+X"),
+    mi("copy", "Copy", "copy", "Ctrl+C"),
+    mi("duplicate", "Duplicate", "duplicate"),
+    ...(isDir ? [mi("pasteinto", "Paste Into Folder", "paste", "Ctrl+V", state.clip ? "" : "dis")] : []),
+    sep,
+    mi("rename", "Rename", "rename", "F2"),
+    mi("batchrename", "Batch Rename…", "rename"),
+    mi("trash", "Move to Trash", "trash", "Del"),
+    sep,
+    mi("compress", "Compress to ZIP", "zip"),
+    ...(k === "archive" ? [mi("browse", "Browse Archive", "archive"), mi("extract", "Extract Here", "extract")] : []),
+    sep,
+    `<div class="mlabel">Tags</div>`,
+    mi("tag:work", "work", "tag"), mi("tag:personal", "personal", "tag"), mi("tag:design", "design", "tag"),
+    sep,
+    mi("copypath", "Copy Path", "link"),
+    mi("props", "Properties", "info", "Space"),
+  ].join("");
+}
+
+function openCtx(x, y, entry) {
+  const el = ctxEl();
+  el.innerHTML = menuHTML(entry);
+  el.classList.add("show");
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.min(x, innerWidth - w - 8) + "px";
+  el.style.top = Math.min(y, innerHeight - h - 8) + "px";
+  el.querySelectorAll(".mi").forEach(b => b.onclick = () => { const a = b.dataset.act; closeCtx(); doAction(a, entry); });
+}
+
+function doAction(act, entry) {
+  const target = entry ? realEntry(entry) : realEntry(currentEntry());
+  const p = cur();
+  switch (act) {
+    case "open": if (target) openSelected(); break;
+    case "quicklook": if (target) quickLook(target); break;
+    case "openwith": if (target) toast("Open with: " + target.name); break;
+    case "newtab": if (target) { state.tabsState[state.tab] = state.panes; state.tabs.push({ label: target.name }); state.tab = state.tabs.length - 1; state.panes = [mkPane(p.path, p.view)]; state.tabsState[state.tab] = state.panes; state.active = 0; render(); } break;
+    case "otherpane": if (target) { if (!state.dual) { state.dual = true; state.panes[1] = state.panes[1] || mkPane(p.path); } state.active = 1; navTo(target.dir ? join(p.path, target.name) : p.path); } break;
+    case "pin": if (target) { const full = join(p.path, target.name); if (!state.pinned.includes(full)) state.pinned.push(full); toast("Pinned: " + target.name); render(); } break;
+    case "terminal": toast("Terminal: " + p.path); break;
+    case "cut": if (target) { state.clip = { entry: target, cut: true, from: p.path }; toast("Cut: " + target.name); } break;
+    case "copy": if (target) { state.clip = { entry: target, cut: false, from: p.path }; toast("Copy: " + target.name); } break;
+    case "paste": case "pasteinto": pasteInto(act === "pasteinto" && target ? join(p.path, target.name) : p.path); break;
+    case "duplicate":
+      if (target) {
+        const loc = locate(target);
+        if (loc) {
+          const copy = Object.assign({}, target, { name: copyName(target) });
+          (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index + 1, 0, copy);
+          clearCache(); pushUndo("duplicate", { key: loc.key, entry: copy, archive: loc.archive }); render(); toast("Duplicated");
+        }
+      }
+      break;
+    case "rename":
+      if (target) { const old = target.name; prompt_("Rename", old, v => { if (!v.trim()) return; target.name = v.trim(); clearCache(); pushUndo("rename", { entry: target, old }); render(); }); }
+      break;
+    case "batchrename": {
+      const list = selectionEntries().map(realEntry);
+      if (list.length < 2) { toast("2+ items select karo"); break; }
+      prompt_("Batch rename (" + list.length + " items)", "item", v => {
+        if (!v.trim()) return;
+        const base = v.trim();
+        list.forEach((e, i) => {
+          const dot = e.name.lastIndexOf(".");
+          const ext = (!e.dir && dot > 0) ? e.name.slice(dot) : "";
+          e.name = base + "-" + String(i + 1).padStart(2, "0") + ext;
+        });
+        clearCache(); render(); toast(list.length + " items renamed");
+      });
+      break;
+    }
+    case "trash": if (target) trashSelection(target); break;
+    case "restore": restoreSelection(target); break;
+    case "restoreall": { const all = (FS["/trash"] || []).slice(); all.forEach(e => { (FS[e.from || HOME] = FS[e.from || HOME] || []).push(e); }); FS["/trash"] = []; clearCache(); render(); toast(all.length + " restored"); break; }
+    case "emptyt": FS["/trash"] = []; clearCache(); render(); toast("Trash emptied"); break;
+    case "compress": if (target) { toast("Compressing " + target.name + "…"); } break;
+    case "extract": if (target) { const src = join(p.path, target.name); const items = ARCHIVES[src] || []; const dest = join(p.path, target.name.replace(/\.[^.]+$/, "")); FS[dest] = items.map(x => Object.assign({}, x)); clearCache(); render(); toast("Extracted " + items.length + " items"); } break;
+    case "browse": if (target) navTo(join(p.path, target.name)); break;
+    case "copypath": if (target) toast("Copied: " + join(p.path, target.name)); break;
+    case "props": openProps(target); break;
+    case "palette": openPalette(); break;
+    case "newfolder": prompt_("New Folder", "untitled folder", v => {
+        if (!v.trim()) return;
+        const arr = FS[p.path] = FS[p.path] || [];
+        const e = d(v.trim()); arr.unshift(e); clearCache();
+        pushUndo("create", { path: p.path, entry: e }); render(); toast("Folder banaya");
+      }); break;
+    case "newfile": prompt_("New File", "untitled.txt", v => {
+        if (!v.trim()) return;
+        const arr = FS[p.path] = FS[p.path] || [];
+        const e = f(v.trim(), 0, "text"); arr.unshift(e); clearCache();
+        pushUndo("create", { path: p.path, entry: e }); render();
+      }); break;
+    case "selectall": p.sel = new Set(viewEntries(p.path).map((_, i) => i)); p.primary = 0; render(); break;
+    case "hidden": state.showHidden = !state.showHidden; clearCache(); render(); break;
+    case "refresh": clearCache(); render(); toast("Refreshed"); break;
+    default:
+      if (act.indexOf("sort:") === 0) { state.sort = act.slice(5); state.asc = true; clearCache(); render(); }
+      else if (act.indexOf("tag:") === 0 && target) {
+        const t = act.slice(4);
+        target.tags = target.tags || [];
+        const i = target.tags.indexOf(t);
+        if (i >= 0) target.tags.splice(i, 1); else target.tags.push(t);
+        clearCache(); render();
+      }
+  }
+}
+
+function copyName(e) {
+  const dot = e.name.lastIndexOf(".");
+  return e.dir || dot <= 0 ? e.name + " copy" : e.name.slice(0, dot) + " copy" + e.name.slice(dot);
+}
+function pasteInto(dir) {
+  if (!state.clip) return;
+  const src = state.clip.entry;
+  const arr = FS[dir] = FS[dir] || [];
+  if (state.clip.cut) {
+    const loc = locate(src);
+    if (loc) (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
+    arr.push(src); state.clip = null;
+    toast("Moved");
+  } else {
+    arr.push(Object.assign({}, src, { name: copyName(src) }));
+    toast("Copied");
+  }
+  clearCache(); render();
+}
+function trashSelection(target) {
+  const list = target ? [target] : selectionEntries().map(realEntry);
+  if (!list.length) return;
+  if (cur().path === "/trash") {
+    list.forEach(e => { FS["/trash"] = FS["/trash"].filter(x => x !== e); });
+    clearCache(); render(); toast("Deleted permanently"); return;
+  }
+  const trash = FS["/trash"] = FS["/trash"] || [];
+  const moved = [];
+  list.forEach(e => {
+    const loc = locate(e);
+    if (!loc) return;
+    (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
+    const copy = Object.assign({}, e, { from: loc.key });
+    trash.push(copy); moved.push(copy);
+  });
+  if (moved.length) pushUndo("trash", { items: moved });
+  cur().sel = new Set(); cur().primary = -1;
+  clearCache(); render();
+  toast(moved.length + " item trash me");
+}
+function restoreSelection(target) {
+  const list = target ? [target] : selectionEntries();
+  list.forEach(e => {
+    const from = e.from || HOME;
+    (FS[from] = FS[from] || []).push(e);
+    FS["/trash"] = FS["/trash"].filter(x => x !== e);
+  });
+  clearCache(); render(); toast("Restored");
+}
+function pushUndo(kind, payload) { state.undo.push({ kind, payload }); if (state.undo.length > 60) state.undo.shift(); }
+function undo() {
+  const op = state.undo.pop();
+  if (!op) { toast("Undo khali"); return; }
+  if (op.kind === "trash") op.payload.items.forEach(e => { FS["/trash"] = FS["/trash"].filter(x => x !== e); (FS[e.from || HOME] = FS[e.from || HOME] || []).push(e); });
+  else if (op.kind === "rename") op.payload.entry.name = op.payload.old;
+  else if (op.kind === "create") FS[op.payload.path] = (FS[op.payload.path] || []).filter(x => x !== op.payload.entry);
+  else if (op.kind === "duplicate") (op.payload.archive ? ARCHIVES : FS)[op.payload.key] = (op.payload.archive ? ARCHIVES : FS)[op.payload.key].filter(x => x !== op.payload.entry);
+  clearCache(); render(); toast("Undo: " + op.kind);
+}
+
+/* ================= quick look / props ================= */
+function quickLook(e) {
+  const k = kindOf(e);
+  let body = "";
+  if (k === "image") body = `<div class="qimg">${esc(e.name)} · ${fmtSize(e.size)}</div>`;
+  else if (k === "text" || k === "code") body = `<pre>${esc(e.body || "")}</pre>`;
+  else if (e.dir) body = `<div class="kv"><div><b>Folder</b><span>${entriesOf(join(cur().path, e.name)).length} items</span></div></div>`;
+  else body = `<div class="kv"><div><b>Size</b><span>${fmtSize(e.size)}</span></div><div><b>Modified</b><span>${e.mtime}</span></div></div>`;
+  document.getElementById("qlbox").innerHTML = `<div class="qhead">${fileIcon(k, 28)}<span>${esc(e.name)}</span></div>${body}`;
+  document.getElementById("ql").classList.add("show");
+}
+function openProps(e) {
+  const body = document.getElementById("propsBody");
+  if (!e) { body.innerHTML = ""; } else {
+    const k = kindOf(e);
+    body.innerHTML = `
+      <div><b>Name</b><span>${esc(e.name)}</span></div>
+      <div><b>Kind</b><span>${KIND_NAME[k] || "File"}</span></div>
+      <div><b>Size</b><span>${e.dir ? "—" : fmtSize(e.size) + " (" + e.size + " bytes)"}</span></div>
+      <div><b>Modified</b><span>${e.mtime || "—"}</span></div>
+      <div><b>Path</b><span>${esc(join(cur().path, e.name))}</span></div>
+      <div><b>Tags</b><span>${(e.tags || []).join(", ") || "—"}</span></div>
+      <div><b>Owner</b><span>ayush : ayush</span></div>
+      <div><b>Permissions</b><span>${e.dir ? "drwxr-xr-x" : "-rw-r--r--"}</span></div>`;
+  }
+  document.getElementById("propsModal").classList.add("show");
+}
+
+/* ================= cloud ================= */
+/* ================= cloud sync ================= */
+const PROVIDER_HOST = {
+  "OneDrive": "login.microsoftonline.com/common/oauth2/v2.0/authorize",
+  "Google Drive": "accounts.google.com/o/oauth2/v2/auth",
+  "Dropbox": "www.dropbox.com/oauth2/authorize",
+};
+const PROVIDER_SCOPES = {
+  "OneDrive": ["Files.ReadWrite.All — files padhna aur likhna", "offline_access — refresh token", "User.Read — profile aur email"],
+  "Google Drive": ["drive — Drive files dekhna aur badalna", "userinfo.email — account email", "offline access — refresh token"],
+  "Dropbox": ["files.content.read / files.content.write", "account_info.read — email aur quota"],
+};
+let wizard = { step: "list", prov: "OneDrive", email: "" };
+const nowStr = () => new Date().toLocaleTimeString("en-IN", { hour12: false });
+const fmtGB = n => (Math.round(n * 10) / 10) + " GB";
+
+function openCloudModal() {
+  wizard = { step: "list", prov: "OneDrive", email: "" };
+  renderCloudModal();
+  document.getElementById("cloudModal").classList.add("show");
+}
+
+function renderCloudModal() {
+  const body = document.getElementById("cloudBody");
+  body.innerHTML = wizard.step === "auth" ? authHTML() : accountsHTML() + addFormHTML();
+  if (wizard.step === "auth") bindAuth(); else { bindAccounts(); bindAddForm(); }
+}
+
+function accountsHTML() {
+  if (!state.cloud.length)
+    return `<div style="color:var(--text2);font-size:12px;padding:2px 0 4px">Koi account connected nahi. Neeche se sign in karo.</div>`;
+  return state.cloud.map((c, i) => {
+    const pct = Math.round(c.used / c.total * 100);
+    const qcls = pct > 90 ? "bad" : pct > 75 ? "warn" : "";
+    const label = c.status === "syncing" ? "Syncing " + Math.round(c.progress) + "%"
+      : c.status === "paused" ? "Paused" : c.status === "error" ? "Error" : "Connected";
+    return `<div class="acctWrap">
+      <div class="acct">
+        ${icon("cloud", 26, "var(--accent)")}
+        <div class="meta">
+          <b>${esc(c.provider)}<span class="dot ${c.status}"></span></b>
+          <small>${esc(c.email)} · ${label}${c.lastSync ? " · " + c.lastSync : ""}</small>
+          <div class="qbig ${qcls}"><i style="width:${pct}%"></i></div>
+          <small>${fmtGB(c.used)} / ${fmtGB(c.total)} · ${c.files || 0} files</small>
+        </div>
+      </div>
+      ${c.status === "syncing" ? `<div class="sbar"><i style="width:${c.progress}%"></i></div>` : ""}
+      <div class="arow">
+        ${c.status === "syncing"
+          ? `<button class="pbtn small" data-pause="${i}">Pause</button>`
+          : `<button class="pbtn small" data-sync="${i}">${c.status === "paused" ? "Resume" : "Sync now"}</button>`}
+        <button class="pbtn small" data-log="${i}">${c.showLog ? "Hide log" : "Log"}</button>
+        <button class="pbtn small" data-disc="${i}">Remove</button>
+      </div>
+      ${c.showLog ? `<div class="logbox">${(c.log || []).slice(-9).map(l => `<div>${esc(l)}</div>`).join("")}</div>` : ""}
+    </div>`;
+  }).join("");
+}
+
+function addFormHTML() {
+  return `<div class="msep" style="margin:7px 0"></div>
+    <div class="prov" id="provList">
+      ${["OneDrive", "Google Drive", "Dropbox"].map(p =>
+        `<button class="pbtn${wizard.prov === p ? " on" : ""}" data-p="${p}">${p}</button>`).join("")}
+    </div>
+    <input id="cloudEmail" placeholder="Account email" value="${esc(wizard.email || "")}">
+    <details class="adv">
+      <summary>Apna OAuth app (client ID / redirect)</summary>
+      <input id="cloudClient" placeholder="Client ID">
+      <input id="cloudRedirect" placeholder="http://127.0.0.1:53682/callback">
+    </details>
+    <div class="row"><button class="pbtn" id="cloudCancel">Close</button><button class="pbtn primary" id="cloudAdd">Browser me sign in</button></div>`;
+}
+
+function authHTML() {
+  const prov = wizard.prov;
+  const scopes = (PROVIDER_SCOPES[prov] || []).map(s => `<li>${esc(s)}</li>`).join("");
+  return `<div class="browserbar">https://${PROVIDER_HOST[prov]}?client_id=rustyfm&amp;redirect_uri=127.0.0.1:53682</div>
+    <div class="authbody">
+      <div class="authhead">${icon("cloud", 30, "var(--accent)")}<b>${esc(prov)}</b></div>
+      <div style="font-size:12.5px">RustyFM ko ye access chahiye:</div>
+      <ul class="scopes">${scopes}</ul>
+      <div style="font-size:11.5px;color:var(--text2)">Allow karne pe browser redirect hota hai aur app ko refresh token milta hai — usi se background sync chalta hai.</div>
+      <div class="row"><button class="pbtn" id="deny">Deny</button><button class="pbtn primary" id="allow">Allow access</button></div>
+    </div>`;
+}
+
+function bindAuth() {
+  document.getElementById("deny").onclick = () => { wizard.step = "list"; renderCloudModal(); toast("Sign-in cancel"); };
+  document.getElementById("allow").onclick = () => {
+    const btn = document.getElementById("allow");
+    btn.disabled = true; btn.textContent = "Token exchange…";
+    setTimeout(() => {
+      const acc = {
+        provider: wizard.prov, email: wizard.email || "you@example.com",
+        used: 12 + Math.random() * 40, total: 100, status: "connected",
+        lastSync: "just now", files: 0, progress: 0, log: [], showLog: false,
+      };
+      acc.log.push("[" + nowStr() + "] token mila · refresh token saved");
+      state.cloud.push(acc);
+      wizard.step = "list";
+      renderCloudModal(); render();
+      toast(acc.provider + " connected");
+      startSync(acc);
+    }, 900);
+  };
+}
+
+function bindAccounts() {
+  const body = document.getElementById("cloudBody");
+  body.querySelectorAll("[data-sync]").forEach(b => b.onclick = () => startSync(state.cloud[Number(b.dataset.sync)]));
+  body.querySelectorAll("[data-pause]").forEach(b => b.onclick = () => pauseSync(state.cloud[Number(b.dataset.pause)]));
+  body.querySelectorAll("[data-log]").forEach(b => b.onclick = () => {
+    const c = state.cloud[Number(b.dataset.log)]; c.showLog = !c.showLog; renderCloudModal();
+  });
+  body.querySelectorAll("[data-disc]").forEach(b => b.onclick = () => {
+    const c = state.cloud.splice(Number(b.dataset.disc), 1)[0];
+    if (c.timer) clearInterval(c.timer);
+    renderCloudModal(); render(); toast(c.provider + " removed");
+  });
+}
+
+function bindAddForm() {
+  const body = document.getElementById("cloudBody");
+  body.querySelectorAll("#provList .pbtn").forEach(b => b.onclick = () => { wizard.prov = b.dataset.p; renderCloudModal(); });
+  document.getElementById("cloudCancel").onclick = () => document.getElementById("cloudModal").classList.remove("show");
+  document.getElementById("cloudAdd").onclick = () => {
+    wizard.email = (document.getElementById("cloudEmail").value || "").trim();
+    wizard.step = "auth";
+    renderCloudModal();
+  };
+}
+
+function startSync(c) {
+  if (!c) return;
+  if (c.timer) clearInterval(c.timer);
+  c.status = "syncing"; c.progress = 0; c.files = 0;
+  c.log = c.log || [];
+  c.log.push("[" + nowStr() + "] sync start · " + c.provider);
+  c.timer = setInterval(() => {
+    c.progress = Math.min(100, c.progress + 7 + Math.random() * 10);
+    c.files += Math.round(4 + Math.random() * 14);
+    if (Math.random() < 0.3) c.log.push("[" + nowStr() + "] " + c.files + " files · " + (1 + Math.random() * 7).toFixed(1) + " MB/s");
+    if (c.progress >= 100) {
+      clearInterval(c.timer); c.timer = null;
+      c.status = "connected"; c.progress = 100;
+      c.used = Math.min(c.total, c.used + 0.4);
+      c.lastSync = nowStr();
+      c.log.push("[" + nowStr() + "] sync complete · " + c.files + " files");
+      toast(c.provider + " sync complete");
+    }
+    const active = document.activeElement;
+    const typingInModal = active && active.tagName === "INPUT" && active.closest("#cloudBody");
+    if (document.getElementById("cloudModal").classList.contains("show") && !typingInModal) renderCloudModal();
+    renderSidebar();
+  }, 400);
+}
+
+function pauseSync(c) {
+  if (!c) return;
+  if (c.timer) { clearInterval(c.timer); c.timer = null; }
+  c.status = "paused";
+  c.log.push("[" + nowStr() + "] paused at " + Math.round(c.progress) + "%");
+  renderCloudModal(); renderSidebar(); toast("Sync paused");
+}
+
+/* ================= palette ================= */
+let palIdx = 0, palItems = [];
+function paletteCommands() {
+  const cmds = [
+    ["New Folder", "folder", () => doAction("newfolder")],
+    ["New File", "file", () => doAction("newfile")],
+    ["Toggle Dual Pane", "dual", () => toggleDual()],
+    ["Toggle Theme", "moon", () => { state.theme = state.theme === "light" ? "dark" : "light"; render(); }],
+    ["Toggle Auto-organize", "auto", () => { state.auto = !state.auto; render(); }],
+    ["Show hidden files", "eye", () => doAction("hidden")],
+    ["Empty Trash", "trash", () => doAction("emptyt")],
+    ["Connect cloud account", "cloud", openCloudModal],
+    ["Refresh", "refresh", () => doAction("refresh")],
+    ["Open Terminal Here", "terminal", () => doAction("terminal")],
+  ];
+  const folders = PLACES.map(([n, p]) => [n, PLACE_ICON[n] || "folder", () => navTo(p)]);
+  return cmds.concat(folders);
+}
+function openPalette() {
+  palItems = paletteCommands();
+  palIdx = 0;
+  document.getElementById("pal").classList.add("show");
+  const inp = document.getElementById("palInput");
+  inp.value = "";
+  renderPalette("");
+  inp.focus();
+}
+function renderPalette(q) {
+  const needle = q.toLowerCase();
+  const list = palItems.filter(c => c[0].toLowerCase().includes(needle));
+  palIdx = Math.min(palIdx, Math.max(0, list.length - 1));
+  document.getElementById("palList").innerHTML = list.map((c, i) =>
+    `<div class="palitem${i === palIdx ? " on" : ""}" data-i="${i}">${icon(c[1], 16)}<span>${esc(c[0])}</span></div>`).join("");
+  document.querySelectorAll(".palitem").forEach(el => el.onclick = () => runPalette(list, Number(el.dataset.i)));
+  document.getElementById("palList").dataset.count = list.length;
+  window.__palList = list;
+}
+function runPalette(list, i) {
+  const c = (list || window.__palList || [])[i];
+  document.getElementById("pal").classList.remove("show");
+  if (c) c[2]();
+}
+document.getElementById("palInput").oninput = ev => renderPalette(ev.target.value);
+document.getElementById("palInput").onkeydown = ev => {
+  const list = window.__palList || [];
+  if (ev.key === "ArrowDown") { palIdx = Math.min(list.length - 1, palIdx + 1); renderPalette(ev.target.value); ev.preventDefault(); }
+  else if (ev.key === "ArrowUp") { palIdx = Math.max(0, palIdx - 1); renderPalette(ev.target.value); ev.preventDefault(); }
+  else if (ev.key === "Enter") { runPalette(list, palIdx); ev.preventDefault(); }
+  else if (ev.key === "Escape") { document.getElementById("pal").classList.remove("show"); }
+};
+document.getElementById("pal").onclick = ev => { if (ev.target.id === "pal") document.getElementById("pal").classList.remove("show"); };
+
+/* ================= misc UI ================= */
+let modalCb = null;
+function prompt_(title, initial, cb) {
+  modalCb = cb;
+  document.getElementById("mTitle").textContent = title;
+  const inp = document.getElementById("mInput");
+  inp.value = initial || "";
+  document.getElementById("modal").classList.add("show");
+  inp.focus(); inp.select();
+}
+const closeModal = () => { document.getElementById("modal").classList.remove("show"); modalCb = null; };
+document.getElementById("mOk").onclick = () => { const v = document.getElementById("mInput").value, cb = modalCb; closeModal(); if (cb) cb(v); };
+document.getElementById("mCancel").onclick = closeModal;
+document.getElementById("mInput").onkeydown = ev => { if (ev.key === "Enter") document.getElementById("mOk").click(); if (ev.key === "Escape") closeModal(); };
+document.getElementById("propsOk").onclick = () => document.getElementById("propsModal").classList.remove("show");
+document.getElementById("ql").onclick = ev => { if (ev.target.id === "ql" || ev.target.closest(".qlbox")) document.getElementById("ql").classList.remove("show"); };
+
+function toggleDual() {
+  state.dual = !state.dual;
+  if (state.dual && !state.panes[1]) state.panes[1] = mkPane(HOME, "list");
+  if (!state.dual) state.active = 0;
+  render();
+}
+
+document.addEventListener("contextmenu", ev => {
+  ev.preventDefault();
+  const rowEl = ev.target.closest(".crow,.lrow,.cell");
+  const paneEl = ev.target.closest(".pane");
+  if (paneEl) state.active = Number(paneEl.dataset.pane);
+  if (rowEl) {
+    const i = Number(rowEl.dataset.i);
+    if (rowEl.dataset.col !== undefined) selectInColumn(Number(rowEl.dataset.col), i);
+    else { cur().sel = new Set([i]); cur().primary = i; render(); }
+    openCtx(ev.clientX, ev.clientY, currentEntry());
+  } else openCtx(ev.clientX, ev.clientY, null);
+});
+document.addEventListener("click", ev => { if (!ev.target.closest("#ctx")) closeCtx(); });
+
+document.querySelectorAll("#seg button").forEach(b => b.onclick = () => {
+  cur().view = b.dataset.view; cur().mode = "browse";
+  syncViewButtons();
+  cur().sel = new Set(); cur().primary = -1;
+  render();
+});
+document.getElementById("search").oninput = ev => { state.filter = ev.target.value; cur().mode = "browse"; render(); };
+document.getElementById("search").onkeydown = ev => {
+  if (ev.key === "Enter") runSearch(ev.target.value);
+  if (ev.key === "Escape") { ev.target.value = ""; state.filter = ""; cur().mode = "browse"; render(); }
+};
+document.getElementById("btnAuto").onclick = () => { state.auto = !state.auto; render(); };
+document.getElementById("btnTheme").onclick = () => { state.theme = state.theme === "light" ? "dark" : "light"; render(); };
+document.getElementById("btnInfo").onclick = () => { state.info = !state.info; render(); };
+document.getElementById("btnDual").onclick = toggleDual;
+document.getElementById("btnNew").onclick = () => doAction("newfolder");
+document.getElementById("back").onclick = goBack;
+document.getElementById("fwd").onclick = goFwd;
+
+document.addEventListener("keydown", ev => {
+  const ctrl = ev.ctrlKey || ev.metaKey;
+  const typing = (ev.target.tagName || "").toLowerCase() === "input";
+  if (ev.key === "Escape") { closeCtx(); document.getElementById("ql").classList.remove("show"); document.getElementById("pal").classList.remove("show"); }
+  if (typing) return;
+
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    const p = cur();
+    const items = p.mode === "search" ? p.results : viewEntries(p.path);
+    if (!items.length) return;
+    let i = p.primary < 0 ? 0 : p.primary + (ev.key === "ArrowDown" ? 1 : -1);
+    i = Math.max(0, Math.min(items.length - 1, i));
+    p.primary = i;
+    if (ev.shiftKey) p.sel.add(i); else p.sel = new Set([i]);
+    render();
+    const wrap = document.querySelector(`[data-wrap="${state.active}"]`);
+    if (wrap) wrap.scrollTop = Math.max(0, i * ROW_H - wrap.clientHeight / 2);
+    ev.preventDefault(); return;
+  }
+  if (ev.key === "F2") { doAction("rename"); ev.preventDefault(); }
+  else if (ev.key === "Delete") { doAction("trash"); ev.preventDefault(); }
+  else if (ev.key === " ") { const e = currentEntry(); if (e) quickLook(realEntry(e)); ev.preventDefault(); }
+  else if (ev.key === "F3") { toggleDual(); ev.preventDefault(); }
+  else if (ev.key === "F4") { doAction("terminal"); ev.preventDefault(); }
+  else if (ev.key === "F5") { clearCache(); render(); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "k") { openPalette(); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "z") { undo(); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "a") { doAction("selectall"); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "n") { doAction("newfolder"); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "f") { document.getElementById("search").focus(); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "t") { document.getElementById("tabadd").click(); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "c") { doAction("copy"); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "x") { doAction("cut"); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "v") { doAction("paste"); ev.preventDefault(); }
+  else if (ctrl && ev.key.toLowerCase() === "d") { document.getElementById("btnTheme").click(); ev.preventDefault(); }
+  else if (ev.altKey && ev.key === "ArrowUp") { navTo(parentOf(cur().path)); ev.preventDefault(); }
+  else if (ev.altKey && ev.key === "ArrowLeft") { goBack(); ev.preventDefault(); }
+  else if (ev.altKey && ev.key === "ArrowRight") { goFwd(); ev.preventDefault(); }
+  else if (ev.key === "Enter") { openSelected(); ev.preventDefault(); }
+});
+
+state.tabsState = [state.panes];
+document.getElementById("stamp").textContent = "v0.5 · 20 Dec 2026 15:05 IST · browser mock";
+render();
+</script>
+</body>
+</html>

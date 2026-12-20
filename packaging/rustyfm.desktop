@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RustyFM
+GenericName=File Manager
+Comment=Fast GTK4 file manager written in Rust
+Exec=rustyfm %U
+Icon=dev.ayush.RustyFM
+Terminal=false
+Categories=System;FileManager;Utility;
+MimeType=inode/directory;
+StartupNotify=true
+Keywords=files;manager;explorer;folder;

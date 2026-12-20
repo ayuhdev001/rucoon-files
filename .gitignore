@@ -1,0 +1,5 @@
+/target
+*.deb
+*.AppImage
+*.tar.gz
+.DS_Store

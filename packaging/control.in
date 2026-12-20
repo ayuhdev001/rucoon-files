@@ -1,0 +1,13 @@
+Package: rustyfm
+Version: @VER@
+Section: utils
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Ayush Sahoo <ayush.stack001@gmail.com>
+Depends: libgtk-4-1, libglib2.0-0, libc6
+Recommends: gvfs-backends, gvfs-fuse, xdg-utils
+Description: RustyFM - fast GTK4 file manager written in Rust
+ Tabs, dual pane, live preview, tags, recursive search, trash support
+ and GVfs network locations (smb://, sftp://, ftp://).
+ All disk work runs off the UI thread, so a slow network share or a
+ folder with 100k files never freezes the window.

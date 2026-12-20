@@ -6,7 +6,7 @@ License:        MIT
 URL:            https://github.com/ayuhdev001/rucoon-files
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires: pkgconfig(gtk4) pkgconfig(glib-2.0)
-Requires:       gtk4 glib2
+Requires:       gtk4 glib2 openssl-libs
 Recommends:     rclone gvfs-fuse gvfs-backends
 %description
 Tabs, dual pane, live preview, tags, search, trash and cloud accounts.

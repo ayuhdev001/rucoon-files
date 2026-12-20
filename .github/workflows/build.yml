@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev build-essential pkg-config
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libssl-dev build-essential pkg-config
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release
       - run: RUSTYFM_BIN=target/release/rustyfm bash build-deb.sh
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y rpm libgtk-4-dev build-essential pkg-config
+      - run: sudo apt-get update && sudo apt-get install -y rpm libgtk-4-dev libssl-dev build-essential pkg-config
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release
       - run: |
@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev build-essential pkg-config libfuse2
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libssl-dev build-essential pkg-config libfuse2
       - uses: dtolnay/rust-toolchain@stable
       - run: |
           curl -sLo appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage

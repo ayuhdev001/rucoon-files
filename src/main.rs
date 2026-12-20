@@ -314,7 +314,8 @@ fn build_ui(app: &gtk::Application) {
             let pane2 = pane.clone();
             let status2 = status.clone();
             let win2 = win.clone();
-            ask_text(&win2, "Rename", &entry.name, move |new_name| {
+            let current_name = entry.name.clone();
+            ask_text(&win2, "Rename", &current_name, move |new_name| {
                 let name = new_name.trim().to_string();
                 if name.is_empty() || name == entry.name {
                     return;
@@ -493,6 +494,7 @@ fn build_ui(app: &gtk::Application) {
             let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
             let src2 = src.clone();
             let dst2 = dst.clone();
+            let dst3 = dst.clone();
             std::thread::spawn(move || {
                 let res = if is_cut {
                     fsutil::move_path(&src2, &dst2)
@@ -506,7 +508,7 @@ fn build_ui(app: &gtk::Application) {
             let clip2 = clip.clone();
             glib::timeout_add_local(Duration::from_millis(100), move || match rx.try_recv() {
                 Ok(Ok(())) => {
-                    status2.set_text(&format!("Paste ho gaya: {}", dst2.to_string_lossy()));
+                    status2.set_text(&format!("Paste ho gaya: {}", dst3.to_string_lossy()));
                     if is_cut {
                         *clip2.borrow_mut() = None;
                     }

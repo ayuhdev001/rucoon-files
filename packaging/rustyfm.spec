@@ -5,7 +5,7 @@ Summary:        Fast GTK4 file manager written in Rust
 License:        MIT
 URL:            https://github.com/ayuhdev001/rucoon-files
 Source0:        %{name}-%{version}.tar.gz
-BuildRequires:  rust cargo gtk4-devel pkgconfig
+BuildRequires: pkgconfig(gtk4) pkgconfig(glib-2.0)
 Requires:       gtk4 glib2
 Recommends:     rclone gvfs-fuse gvfs-backends
 %description

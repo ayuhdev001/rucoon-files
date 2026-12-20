@@ -317,6 +317,21 @@
   .op .opbar{height:5px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden}
   .op .opbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .16s linear}
   .op.done .opbar i{background:var(--ok)}
+  /* ---------- columns view v2 ---------- */
+  .cols{background:rgba(127,127,127,.045)}
+  .col{width:252px;flex:0 0 252px;border-right:1px solid var(--side-line);background:transparent}
+  .col:last-child{border-right:none}
+  .chead{height:32px;gap:8px;padding:0 12px;font-weight:600;background:rgba(127,127,127,.07);
+    border-bottom:1px solid var(--side-line);position:sticky;top:0;z-index:1}
+  .chead .ic{width:15px;height:15px;flex:0 0 15px;opacity:.95}
+  .chead .cnt{margin-left:auto;font-size:10.5px;font-weight:600;color:var(--text2);opacity:.75}
+  .cbody{padding:6px 7px}
+  .crow{height:30px;gap:9px;border-radius:8px;padding:0 8px;transition:background .12s}
+  .crow:hover{background:rgba(10,132,255,.12)}
+  .crow.sel{background:var(--sel);box-shadow:0 2px 8px rgba(10,132,255,.32)}
+  .crow .chev{opacity:.5}
+  .crow:hover .chev,.crow.sel .chev{opacity:1}
+  .cnote{padding:10px 12px;font-size:11.5px}
   ::-webkit-scrollbar{width:10px;height:10px}
   ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.32);border-radius:6px;border:2px solid transparent;background-clip:content-box}
   ::-webkit-scrollbar-track{background:transparent}
@@ -1063,9 +1078,9 @@ function renderColumns(root, p, idx) {
     const shown = items.slice(0, COL_CAP);
     const colEl = document.createElement("div");
     colEl.className = "col";
-    colEl.innerHTML = `<div class="chead">${esc(baseName(col.path))}</div><div class="cbody">` +
-      shown.map((e, i) => `<div class="crow${col.sel === i ? " sel" : ""}" data-col="${ci}" data-i="${i}" draggable="true">
-        ${entryIcon(e, 18)}<span class="cnm">${hl(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") +
+    colEl.innerHTML = `<div class="chead">${icon("folder", 15, "var(--accent)")}<span>${esc(baseName(col.path))}</span><span class="cnt">${items.length}</span></div><div class="cbody">` +
+      (shown.length ? shown.map((e, i) => `<div class="crow${col.sel === i ? " sel" : ""}" data-col="${ci}" data-i="${i}" draggable="true">
+        ${entryIcon(e, 18)}<span class="cnm">${hl(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") : '<div class="cnote">Khali</div>') +
       (items.length > COL_CAP ? `<div class="cnote">+${items.length - COL_CAP} aur · list view kholo</div>` : "") +
       "</div>";
     colEl.querySelectorAll(".crow").forEach(row => {

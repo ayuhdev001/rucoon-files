@@ -14,7 +14,7 @@ sha256sums=('SKIP')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
-  cargo build --release
+  CARGO_PROFILE_RELEASE_LTO=false cargo build --release
 }
 
 package() {

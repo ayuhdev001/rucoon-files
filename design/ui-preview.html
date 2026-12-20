@@ -301,6 +301,10 @@
   details.adv{font-size:11.5px;color:var(--text2)}
   details.adv summary{cursor:pointer;padding:3px 0}
   details.adv input{width:100%;margin-top:6px}
+  mark{background:rgba(255,214,10,.5);color:inherit;border-radius:3px;padding:0 1px}
+  .thumb svg,.qimg svg{width:100%;height:100%;display:block;border-radius:8px}
+  .pane.dropping{outline:2px dashed var(--accent);outline-offset:-4px;background:rgba(10,132,255,.06)}
+  .lrow[draggable="true"]{cursor:default}
   ::-webkit-scrollbar{width:10px;height:10px}
   ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.32);border-radius:6px;border:2px solid transparent;background-clip:content-box}
   ::-webkit-scrollbar-track{background:transparent}
@@ -323,7 +327,7 @@
       </div>
       <label class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
-        <input id="search" placeholder="Search (Enter = sab jagah)">
+        <input id="search" placeholder="Search">
       </label>
       <span class="sep"></span>
       <button class="ibtn" id="btnDual" title="Dual pane (F3)"></button>
@@ -486,6 +490,25 @@ const folderIconFor = (name, size) => {
 const entryIcon = (e, size) => e && e.dir
   ? (size <= 20 ? icon("folderSmall", size, KIND_COLOR.folder) : folderIconFor(e.name, size))
   : fileIcon(kindOf(e), size);
+const hashNum = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+function thumbSVG(name, w, h) {
+  const n = hashNum(name || "x"), h1 = n % 360, h2 = (h1 + 46) % 360;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <defs><linearGradient id="tg${n}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(${h1} 64% 54%)"/><stop offset="1" stop-color="hsl(${h2} 60% 32%)"/>
+    </linearGradient></defs>
+    <rect width="${w}" height="${h}" fill="url(#tg${n})"/>
+    <circle cx="${w * 0.74}" cy="${h * 0.28}" r="${h * 0.11}" fill="#fff" opacity=".5"/>
+    <path d="M0 ${h * 0.88} L${w * 0.28} ${h * 0.52} L${w * 0.52} ${h * 0.78} L${w * 0.74} ${h * 0.6} L${w} ${h * 0.84} L${w} ${h} L0 ${h}Z" fill="#fff" opacity=".26"/>
+  </svg>`;
+}
+const hl = s => {
+  const q = (state.filter || "").trim();
+  if (!q) return esc(s);
+  const i = s.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(s);
+  return esc(s.slice(0, i)) + "<mark>" + esc(s.slice(i, i + q.length)) + "</mark>" + esc(s.slice(i + q.length));
+};
 
 /* ================= data ================= */
 const HOME = "/home/ayush";
@@ -574,7 +597,7 @@ const CLOUD_FILES = {
 /* ================= state ================= */
 const mkPane = (path, view) => ({ path, view: view || "columns", cols: [{ path, sel: -1 }], sel: new Set(), primary: -1, mode: "browse", results: [], hist: [path], hi: 0 });
 const state = {
-  theme: "light", auto: true, sort: "name", asc: true, showHidden: false,
+  theme: "light", auto: true, sort: "name", asc: true, showHidden: false, info: true,
   clip: null, cloud: [], undo: [], pinned: [], dual: false,
   panes: [mkPane(HOME)], active: 0,
   tabs: [{ label: "Home" }], tab: 0,
@@ -779,9 +802,15 @@ function renderCrumbs() {
   const p = cur();
   const path = p.path;
   const parts = path.split("/").filter(Boolean);
-  const segs = [{ label: "Root", path: "/" }];
+  const segs = [];
   let acc = "";
-  parts.forEach(part => { acc += "/" + part; segs.push({ label: part === "ayush" ? "Home" : part, path: acc }); });
+  parts.forEach(part => {
+    acc += "/" + part;
+    if (part === "ayush") { segs.push({ label: "Home", path: acc }); return; }
+    if (part === "home" && parts.length > 1) return;
+    segs.push({ label: part, path: acc });
+  });
+  if (!segs.length) segs.push({ label: "Root", path: "/" });
   const chips = ["all","image","doc","code","media","archive"].map(t =>
     `<button class="tchip${state.filterType === t ? " on" : ""}" data-t="${t}">${t === "all" ? "All" : t}</button>`).join("");
   document.getElementById("crumbs").innerHTML =
@@ -877,6 +906,23 @@ function renderPanes() {
       if (state.active !== i) { state.active = i; render(); }
     };
     content.appendChild(el);
+    el.addEventListener("dragover", ev => { ev.preventDefault(); el.classList.add("dropping"); });
+    el.addEventListener("dragleave", () => el.classList.remove("dropping"));
+    el.addEventListener("drop", ev => {
+      ev.preventDefault();
+      el.classList.remove("dropping");
+      const drag = window.__drag;
+      if (!drag) return;
+      const rowEl = ev.target.closest(".lrow,.crow");
+      let dest = p.path;
+      if (rowEl) {
+        const items = p.mode === "search" ? p.results : viewEntries(p.path);
+        const t = items[Number(rowEl.dataset.i)];
+        if (t && t.dir) dest = join(p.path, t.name);
+      }
+      moveEntryTo(drag.entry, dest);
+      window.__drag = null;
+    });
     if (state.dual) {
       const bar = document.createElement("div");
       bar.className = "pbar";
@@ -905,13 +951,21 @@ function renderColumns(root, p, idx) {
     const colEl = document.createElement("div");
     colEl.className = "col";
     colEl.innerHTML = `<div class="chead">${esc(baseName(col.path))}</div><div class="cbody">` +
-      shown.map((e, i) => `<div class="crow${col.sel === i ? " sel" : ""}" data-col="${ci}" data-i="${i}">
-        ${entryIcon(e, 18)}<span class="cnm">${esc(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") +
+      shown.map((e, i) => `<div class="crow${col.sel === i ? " sel" : ""}" data-col="${ci}" data-i="${i}" draggable="true">
+        ${entryIcon(e, 18)}<span class="cnm">${hl(e.name)}</span>${e.dir ? '<span class="chev">›</span>' : ""}</div>`).join("") +
       (items.length > COL_CAP ? `<div class="cnote">+${items.length - COL_CAP} aur · list view kholo</div>` : "") +
       "</div>";
     colEl.querySelectorAll(".crow").forEach(row => {
       row.onclick = () => { state.active = idx; selectInColumn(ci, Number(row.dataset.i)); };
       row.ondblclick = () => { state.active = idx; openSelected(); };
+      row.addEventListener("dragstart", ev => {
+        const items = viewEntries(col.path);
+        const e = items[Number(row.dataset.i)];
+        if (!e) return;
+        window.__drag = { entry: realEntry(e), from: col.path };
+        ev.dataTransfer.effectAllowed = "copyMove";
+        ev.dataTransfer.setData("text/plain", e.name);
+      });
     });
     wrap.appendChild(colEl);
   });
@@ -966,6 +1020,16 @@ function renderList(root, p, idx) {
     const row = ev.target.closest(".lrow");
     if (row) { state.active = idx; openSelected(); }
   });
+  spacer.addEventListener("dragstart", ev => {
+    const row = ev.target.closest(".lrow");
+    if (!row) return;
+    const items = p.mode === "search" ? p.results : viewEntries(p.path);
+    const e = items[Number(row.dataset.i)];
+    if (!e) return;
+    window.__drag = { entry: realEntry(e), from: p.path };
+    ev.dataTransfer.effectAllowed = "copyMove";
+    ev.dataTransfer.setData("text/plain", e.name);
+  });
   paintList(idx);
 }
 const sortMark = k => state.sort === k ? (state.asc ? " ▲" : " ▼") : "";
@@ -1008,12 +1072,12 @@ function paintList(idx) {
     const where = p.mode === "search"
       ? `<span class="kd">${esc(parentOf(e.path || ""))}</span>`
       : `<span class="kd">${KIND_NAME[kindOf(e)] || "File"}</span>`;
-    html += `<div class="lrow${sel}" data-i="${row.i}" style="top:${top}px">
-      ${entryIcon(e, 18)}<span class="nm">${esc(e.name)}</span>${where}
+    html += `<div class="lrow${sel}" data-i="${row.i}" draggable="true" style="top:${top}px">
+      ${entryIcon(e, 18)}<span class="nm">${hl(e.name)}</span>${where}
       <span class="sz">${e.dir ? "—" : fmtSize(e.size)}</span><span class="dt">${e.mtime || ""}</span></div>`;
   }
   spacer.innerHTML = html;
-  if (idx === state.active) document.getElementById("stPerf").textContent = total + " rows · " + (end - start) + " in DOM";
+  if (idx === state.active) document.getElementById("stPerf").textContent = total + " rows";
 }
 
 function renderIcons(root, p, idx) {
@@ -1041,7 +1105,7 @@ function renderInfo() {
   const k = kindOf(e);
   let body = "";
   if (picked.length > 1) body = `<div class="kind">${picked.length} items selected</div>`;
-  else if (k === "image") body = `<div class="thumb">${fmtSize(e.size)}</div>`;
+  else if (k === "image") body = `<div class="thumb">${thumbSVG(e.name, 260, 150)}</div>`;
   else if (k === "text" || k === "code") body = `<pre class="peek">${esc(e.body || "")}</pre>`;
   const chips = (e.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("");
   el.innerHTML = entryIcon(e, 66) +
@@ -1063,9 +1127,12 @@ function renderStatus(ms) {
   const p = cur();
   const items = p.mode === "search" ? p.results : viewEntries(p.path);
   const picked = selectionEntries();
+  const pickedSize = picked.reduce((a, e) => a + (e.dir ? 0 : e.size), 0);
   document.getElementById("stCount").textContent = items.length + (items.length === 1 ? " item" : " items");
   document.getElementById("stSel").textContent =
-    picked.length > 1 ? picked.length + " selected" : (picked[0] ? picked[0].name : "");
+    picked.length > 1
+      ? picked.length + " selected" + (pickedSize ? " · " + fmtSize(pickedSize) : "")
+      : (picked[0] ? picked[0].name + (pickedSize ? " · " + fmtSize(pickedSize) : "") : "");
   const used = 427.8, total = 512;
   document.getElementById("stDisk").innerHTML =
     `<span class="bar"><i style="width:${Math.round(used / total * 100)}%"></i></span><span>${(total - used).toFixed(1)} GB free</span>`;
@@ -1241,6 +1308,17 @@ function copyName(e) {
   const dot = e.name.lastIndexOf(".");
   return e.dir || dot <= 0 ? e.name + " copy" : e.name.slice(0, dot) + " copy" + e.name.slice(dot);
 }
+function moveEntryTo(entry, destDir) {
+  if (!entry || !destDir) return;
+  const loc = locate(entry);
+  if (!loc) return;
+  if (loc.key === destDir) { toast("Yahi folder hai"); return; }
+  (loc.archive ? ARCHIVES : FS)[loc.key].splice(loc.index, 1);
+  (FS[destDir] = FS[destDir] || []).push(entry);
+  clearCache(); render();
+  toast("Moved \u2192 " + baseName(destDir));
+}
+
 function pasteInto(dir) {
   if (!state.clip) return;
   const src = state.clip.entry;
@@ -1301,7 +1379,7 @@ function undo() {
 function quickLook(e) {
   const k = kindOf(e);
   let body = "";
-  if (k === "image") body = `<div class="qimg">${esc(e.name)} · ${fmtSize(e.size)}</div>`;
+  if (k === "image") body = `<div class="qimg">${thumbSVG(e.name, 720, 380)}</div>`;
   else if (k === "text" || k === "code") body = `<pre>${esc(e.body || "")}</pre>`;
   else if (e.dir) body = `<div class="kv"><div><b>Folder</b><span>${entriesOf(join(cur().path, e.name)).length} items</span></div></div>`;
   else body = `<div class="kv"><div><b>Size</b><span>${fmtSize(e.size)}</span></div><div><b>Modified</b><span>${e.mtime}</span></div></div>`;
@@ -1355,7 +1433,7 @@ function renderCloudModal() {
 
 function accountsHTML() {
   if (!state.cloud.length)
-    return `<div style="color:var(--text2);font-size:12px;padding:2px 0 4px">Koi account connected nahi. Neeche se sign in karo.</div>`;
+    return `<div style="color:var(--text2);font-size:12px;padding:2px 0 4px">Koi account connected nahi.</div>`;
   return state.cloud.map((c, i) => {
     const pct = Math.round(c.used / c.total * 100);
     const qcls = pct > 90 ? "bad" : pct > 75 ? "warn" : "";
@@ -1608,6 +1686,15 @@ document.addEventListener("keydown", ev => {
 
   if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
     const p = cur();
+    if (p.view === "columns") {
+      const ci = p.cols.length - 1;
+      const items = viewEntries(p.cols[ci].path);
+      if (!items.length) return;
+      let i = p.cols[ci].sel < 0 ? 0 : p.cols[ci].sel + (ev.key === "ArrowDown" ? 1 : -1);
+      i = Math.max(0, Math.min(items.length - 1, i));
+      selectInColumn(ci, i);
+      ev.preventDefault(); return;
+    }
     const items = p.mode === "search" ? p.results : viewEntries(p.path);
     if (!items.length) return;
     let i = p.primary < 0 ? 0 : p.primary + (ev.key === "ArrowDown" ? 1 : -1);
@@ -1618,6 +1705,15 @@ document.addEventListener("keydown", ev => {
     const wrap = document.querySelector(`[data-wrap="${state.active}"]`);
     if (wrap) wrap.scrollTop = Math.max(0, i * ROW_H - wrap.clientHeight / 2);
     ev.preventDefault(); return;
+  }
+  if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+    const p = cur();
+    if (p.view === "columns") {
+      if (ev.key === "ArrowRight") openSelected();
+      else if (p.path !== "/") navTo(parentOf(p.path));
+      ev.preventDefault();
+      return;
+    }
   }
   if (ev.key === "F2") { doAction("rename"); ev.preventDefault(); }
   else if (ev.key === "Delete") { doAction("trash"); ev.preventDefault(); }
@@ -1642,7 +1738,7 @@ document.addEventListener("keydown", ev => {
 });
 
 state.tabsState = [state.panes];
-document.getElementById("stamp").textContent = "v0.5 · 20 Dec 2026 15:05 IST · browser mock";
+document.getElementById("stamp").textContent = "v0.6";
 render();
 </script>
 </body>
